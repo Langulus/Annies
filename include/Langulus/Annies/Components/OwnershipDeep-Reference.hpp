@@ -108,7 +108,7 @@ namespace Langulus::Annies::Component
       template<Cid D, class SELF, CT::Intent I> requires CT::Container<I>
       void SliceFrom(this SELF& self, I&& intent) {
          static_assert(CT::Disowned<I>);
-         if constexpr (requires { intent->template GetEntries<D>(); })
+         if constexpr (SELF::CanBeDisowned and requires { intent->template GetEntries<D>(); })
             ThisCom::SetEntriesInner(intent->template GetEntries<D>());
          else
             ThisCom::SetEntriesInner(nullptr);

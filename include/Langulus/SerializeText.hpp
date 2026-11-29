@@ -157,7 +157,7 @@ namespace Langulus::CTTI
 
       static void Serialize(Annies::Recipe const& recipe, Annies::Text& out, Context* context) {
          // What is this a recipe for?                                  
-         out += recipe.GetTarget().GetName();
+         out += recipe.GetTarget().GetShortestUnambiguousToken();
          out += recipe.GetCharge();
 
          // Serialize the descriptor                                    

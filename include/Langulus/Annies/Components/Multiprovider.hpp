@@ -110,7 +110,16 @@ namespace Langulus::Annies::Component
          using C = typename Subcomponents::template At<SID>;
          return self.C::GetRawReserveEnd();
       }
-      
+
+      /// Get a direct access to the heap memory                              
+      ///   @attention using raw pointer while self.IsEmpty() may lead to     
+      ///      undefined behavior                                             
+      template<Cid SID = 0>
+      constexpr void* GetRawVoid(this auto&& self) noexcept {
+         using C = typename Subcomponents::template At<SID>;
+         return self.C::GetRawVoid();
+      }
+
       /// Get pointer to the first element for the given dimension.           
       /// This is a lower-level routine that does only sparseness checking.   
       /// No conversion or copying occurs, only pointer arithmetic.           
@@ -177,15 +186,6 @@ namespace Langulus::Annies::Component
       constexpr auto& GetHeapInner(this auto&& self) noexcept {
          using C = typename Subcomponents::template At<SID>;
          return self.C::GetHeapInner();
-      }
-
-      /// Get a direct access to the heap memory                              
-      ///   @attention using raw pointer while self.IsEmpty() may lead to     
-      ///      undefined behavior                                             
-      template<Cid SID = 0>
-      constexpr void* GetRawVoid(this auto&& self) noexcept {
-         using C = typename Subcomponents::template At<SID>;
-         return self.C::GetRawVoid();
       }
 
       /// Set the heap pointer, any data pointer will do                      

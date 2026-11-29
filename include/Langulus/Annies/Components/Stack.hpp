@@ -70,7 +70,13 @@ namespace Langulus::Annies::Component
       constexpr auto GetRawReserveEnd(this auto&& self) noexcept {
          return ThisCom::GetRawEnd();
       }
-      
+
+      /// Get a direct access to the stack memory                             
+      template<Cid SID = ID>// requires (SID == ID)
+      constexpr void* GetRawVoid(this auto&& self) noexcept {
+         return const_cast<void*>(static_cast<const void*>(&ThisCom::GetStackInner()));
+      }
+
       /// Get pointer to the first element for the given dimension.           
       /// This is a lower-level routine that does only sparseness checking.   
       /// No conversion or copying occurs, only pointer arithmetic.           
@@ -232,12 +238,6 @@ namespace Langulus::Annies::Component
       }
 
    protected:
-      /// Get a direct access to the stack memory                             
-      template<Cid SID = ID>// requires (SID == ID)
-      constexpr void* GetRawVoid(this auto&& self) noexcept {
-         return const_cast<void*>(static_cast<const void*>(&ThisCom::GetStackInner()));
-      }
-
       /// Get the heap pointer (inner)                                        
       template<Cid SID = ID>// requires (SID == ID)
       constexpr auto& GetStackInner(this auto&& self) noexcept {

@@ -300,6 +300,6 @@ namespace Langulus::Annies
 }
 
 /// Convert POD -> Bytes                                                      
-LANGULUS_MORPHISM_CONCEPT(CT::DensePOD, Annies::Bytes);
+LANGULUS_MORPHISM_CONCEPT(CT::POD, Annies::Bytes);
 
 #include "SerializeBytes.hpp"

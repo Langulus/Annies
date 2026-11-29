@@ -89,6 +89,16 @@ namespace Langulus::Annies::Component
          ThisCom::SetHashTableInner(nullptr);
       }
 
+      /// MARK: SliceFrom                                                     
+      /// Transfer from any kind of container, respecting intents.            
+      /// Do it for a particular dimension.                                   
+      ///   @param intent The intent and container to transfer from.          
+      template<Cid D, class C, CT::Intent I> requires CT::Container<I>
+      void SliceFrom(this C& self, I&& intent) {
+         static_assert(CT::Disowned<I>);
+         ThisCom::SetHashTableInner(intent->GetHashTable());
+      }
+
       /// This method is called upon allocation to nullify table              
       constexpr void ConstructHeapRequestGlobal(this auto& self) noexcept {
          ThisCom::SetHashTableInner(self.template AccessHeap<IndexedHashStack, ID>());

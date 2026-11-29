@@ -1008,6 +1008,8 @@ namespace Langulus::Annies::Component
             ++to;
          }
       }*/
+      template<class A1, class...AN, CT::IndexedLinearly C>
+      size_t InsertByDeepeningInner(this C& self, A1&& a1, AN&&...an);
       
       /// MARK: CheckState                                                    
       /// Check state compatibility for composition. Rules are:               

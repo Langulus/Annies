@@ -151,8 +151,16 @@ namespace Langulus::Annies::Component
          if (not a)
             return;
 
-         if constexpr (DEALLOCATE)
-            LglsAssumeDev(a->GetUses() >= 1, "Bad memory dereferencing");
+         if constexpr (DEALLOCATE) {
+            Id::ForEach([&self,&a]<Cid D> {
+               (void) self;
+               (void) a;
+               LglsAssumeDevAndBreak(a->GetUses() >= 1, 
+                  "Trying to free zero references of ", self.GetCount(), 
+                  " elements of ", self.template GetName<D>()
+               );
+            });
+         }
             
          if (a->GetUses() != 1) {
             // Memory is used elsewhere, just dereference once          

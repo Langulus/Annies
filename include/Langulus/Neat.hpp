@@ -112,7 +112,7 @@ namespace Langulus::Annies
          this->GetMessInner().Absorb( Move(other.GetMessInner()));
       }
       constexpr ~Neat() noexcept {
-         this->Destroy();
+         //this->Destroy();
       }
 
       /// Construction that either absorbs the provided containers, or        
@@ -511,25 +511,13 @@ namespace Langulus::Annies
                return;
             }
 
-            //auto found = this->GetTagsInner().Find(tag->GetTag());
-
             if constexpr (T::IsMoved()) {
                decltype(auto) tag_erased = reinterpret_cast<Tag&&>(tag.what);
                this->GetTagsInner()[tag->GetTag()] << NestIntentOf(tag, tag_erased);
-
-               /*if (found)
-                  found.GetVal().Insert(NestIntentOf(tag, tag_erased));
-               else
-                  this->GetTagsInner().Merge(tag->GetTag(), NestIntentOf(tag, tag_erased));*/
             }
             else {
                decltype(auto) tag_erased = reinterpret_cast<Tag const&>(tag.what);
                this->GetTagsInner()[tag->GetTag()] << NestIntentOf(tag, tag_erased);
-
-               /*if (found)
-                  found.GetVal().Insert(NestIntentOf(tag, tag_erased));
-               else
-                  this->GetTagsInner().Merge(tag->GetTag(), NestIntentOf(tag, tag_erased));*/
             }
          }
       }
@@ -545,17 +533,7 @@ namespace Langulus::Annies
          else {
             static_assert(CT::Recipe<T>, "Must be a recipe container");
             const auto meta = recipe->GetTarget().GetOrigin();
-            /*if (not recipe->IsValid()) {
-               this->GetRecsInner().Merge(meta);
-               return;
-            }*/
-
             this->GetRecsInner()[meta] << LglsFwd(recipe);
-            /*auto found = this->GetRecsInner().Find(meta);
-            if (found)
-               found.GetVal().Insert(LglsFwd(recipe));
-            else
-               this->GetRecsInner().Merge(meta, LglsFwd(recipe));*/
          }
       }
 
@@ -575,24 +553,10 @@ namespace Langulus::Annies
             }
 
             this->GetMessInner()[meta] << Many {Langulus::Absorb, LglsFwd(data)};
-            /*auto found = this->GetMessInner().Find(meta);
-            if (found) {
-               found.GetVal().Insert(Many {Langulus::Absorb, LglsFwd(data)});
-            }
-            else this->GetMessInner().Merge(
-               meta, Many {Langulus::Absorb, LglsFwd(data)}
-            );*/
          }
          else {
             // Push any other raw data/map                              
             this->GetMessInner()[MetaDataOf<AS>()] << Many {LglsFwd(data)};
-
-            /*const auto meta = MetaDataOf<AS>();
-            auto found = this->GetMessInner().Find(meta);
-            if (found) {
-               found.GetVal().Insert(Many {LglsFwd(data)});
-            }
-            else this->GetMessInner().Merge(meta, Many {LglsFwd(data)});*/
          }
       }
 
@@ -699,33 +663,39 @@ namespace Langulus::Annies
             if constexpr (CT::TypeErased<A>) {
                // Deep argument, which is also type-erased, and this    
                // means we travel through _all_ buckets                 
-               self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-                  ++index;
-                  auto bucket = pair.GetValHandle();
-                  auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
-                  loop = self.InvokeF(LglsFwd(f), as_type_erased);
-                  return loop == Loop::Continue;
-               });
-               if (loop != Loop::Continue)
-                  return loop;
+               if (not self.GetTagsInner().IsEmpty()) {
+                  self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                     ++index;
+                     auto bucket = pair.GetValHandle();
+                     auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
+                     loop = self.InvokeF(LglsFwd(f), as_type_erased);
+                     return loop == Loop::Continue;
+                  });
+                  if (loop != Loop::Continue)
+                     return loop;
+               }
 
-               self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-                  ++index;
-                  auto bucket = pair.GetValHandle();
-                  auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
-                  loop = self.InvokeF(LglsFwd(f), as_type_erased);
-                  return loop == Loop::Continue;
-               });
-               if (loop != Loop::Continue)
-                  return loop;
+               if (not self.GetRecsInner().IsEmpty()) {
+                  self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                     ++index;
+                     auto bucket = pair.GetValHandle();
+                     auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
+                     loop = self.InvokeF(LglsFwd(f), as_type_erased);
+                     return loop == Loop::Continue;
+                  });
+                  if (loop != Loop::Continue)
+                     return loop;
+               }
 
-               self.GetMessInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-                  ++index;
-                  auto bucket = pair.GetValHandle();
-                  auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
-                  loop = self.InvokeF(LglsFwd(f), as_type_erased);
-                  return loop == Loop::Continue;
-               });
+               if (not self.GetMessInner().IsEmpty()) {
+                  self.GetMessInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                     ++index;
+                     auto bucket = pair.GetValHandle();
+                     auto& as_type_erased = reinterpret_cast<THandle<Decay<A>&>&>(bucket);
+                     loop = self.InvokeF(LglsFwd(f), as_type_erased);
+                     return loop == Loop::Continue;
+                  });
+               }
             }
             else {
                // We are interested only in buckets of the same static  
@@ -740,18 +710,22 @@ namespace Langulus::Annies
                   return self.InvokeF(LglsFwd(f), found.GetValHandle());
                }
                else if constexpr (CT::Tag<AType>) {
-                  self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-                     ++index;
-                     loop = self.InvokeF(LglsFwd(f), pair.GetValHandle());
-                     return loop == Loop::Continue;
-                  });
+                  if (not self.GetTagsInner().IsEmpty()) {
+                     self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                        ++index;
+                        loop = self.InvokeF(LglsFwd(f), pair.GetValHandle());
+                        return loop == Loop::Continue;
+                     });
+                  }
                }
                else if constexpr (CT::Recipe<AType>) {
-                  self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-                     ++index;
-                     loop = self.InvokeF(LglsFwd(f), pair.GetValHandle());
-                     return loop == Loop::Continue;
-                  });
+                  if (not self.GetRecsInner().IsEmpty()) {
+                     self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                        ++index;
+                        loop = self.InvokeF(LglsFwd(f), pair.GetValHandle());
+                        return loop == Loop::Continue;
+                     });
+                  }
                }
                else {
                   auto found = self.GetMessInner().Find(MetaDataOf<AType>());
@@ -769,42 +743,48 @@ namespace Langulus::Annies
          else if constexpr (Same<A, DMeta>) {
             // We are interested only in empty recipes with the given   
             // target type.                                             
-            self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-               pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& recipe) noexcept_if(f) {
-                  if (not recipe->GetDescriptor().IsValid())
-                     return true;
+            if (not self.GetRecsInner().IsEmpty()) {
+               self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                  pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& recipe) noexcept_if(f) {
+                     if (not recipe->GetDescriptor().IsValid())
+                        return true;
 
-                  ++index;
-                  loop = self.InvokeF(LglsFwd(f), recipe);
+                     ++index;
+                     loop = self.InvokeF(LglsFwd(f), recipe);
+                     return loop == Loop::Continue;
+                  });
                   return loop == Loop::Continue;
                });
-               return loop == Loop::Continue;
-            });
+            }
          }
          else if constexpr (Same<A, TMeta>) {
             // We are interested only in empty tags with the given tag  
-            self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-               pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& tag) noexcept_if(f) {
-                  if (not tag->GetData().IsValid())
-                     return true;
+            if (not self.GetTagsInner().IsEmpty()) {
+               self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                  pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& tag) noexcept_if(f) {
+                     if (not tag->GetData().IsValid())
+                        return true;
 
-                  ++index;
-                  loop = self.InvokeF(LglsFwd(f), tag);
+                     ++index;
+                     loop = self.InvokeF(LglsFwd(f), tag);
+                     return loop == Loop::Continue;
+                  });
                   return loop == Loop::Continue;
                });
-               return loop == Loop::Continue;
-            });
+            }
          }
          else if constexpr (CT::Recipe<A>) {
             // We are interested in all recipes                         
-            self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-               pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& recipe) noexcept_if(f) {
-                  ++index;
-                  loop = self.InvokeF(LglsFwd(f), recipe);
+            if (not self.GetRecsInner().IsEmpty()) {
+               self.GetRecsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                  pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& recipe) noexcept_if(f) {
+                     ++index;
+                     loop = self.InvokeF(LglsFwd(f), recipe);
+                     return loop == Loop::Continue;
+                  });
                   return loop == Loop::Continue;
                });
-               return loop == Loop::Continue;
-            });
+            }
          }
          else if constexpr (CT::DefineTag<Decay<A>>) {
             // We are interested in specific tags                       
@@ -822,14 +802,16 @@ namespace Langulus::Annies
          }
          else if constexpr (CT::Tag<A>) {
             // We are interested in all tags                            
-            self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
-               pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& tag) noexcept_if(f) {
-                  ++index;
-                  loop = self.InvokeF(LglsFwd(f), tag);
+            if (not self.GetTagsInner().IsEmpty()) {
+               self.GetTagsInner().Apply([&loop,&f,&self,&index](auto& pair) noexcept_if(f) {
+                  pair.GetValHandle()->Apply([&loop,&f,&self,&index](auto& tag) noexcept_if(f) {
+                     ++index;
+                     loop = self.InvokeF(LglsFwd(f), tag);
+                     return loop == Loop::Continue;
+                  });
                   return loop == Loop::Continue;
                });
-               return loop == Loop::Continue;
-            });
+            }
          }
          else {
             // We are interested in all data of the given type          
@@ -935,76 +917,82 @@ namespace Langulus::Annies
          LglsAssumeDev(not self.IsEmpty(), "Make sure Neat isn't empty");
 
          bool abort = false;
-         self.GetTagsInner().Apply([&f,&cookie,&abort](auto& pair) /*noexcept_if(f)*/ {
-            const size_t tag_count = pair.GetValHandle()->GetCount();
-            if (cookie >= tag_count) {
-               cookie -= tag_count;
-               return true;
-            }
+         if (not self.GetTagsInner().IsEmpty()) {
+            self.GetTagsInner().Apply([&f,&cookie,&abort](auto& pair) /*noexcept_if(f)*/ {
+               const size_t tag_count = pair.GetValHandle()->GetCount();
+               if (cookie >= tag_count) {
+                  cookie -= tag_count;
+                  return true;
+               }
 
-            auto tag = pair.GetValHandle()->GetHandle();
-            auto const end = tag + (tag_count - cookie);
-            cookie = 0;
-            while(tag != end) {
-               if constexpr (CT::Bool<decltype(f(tag))>) {
-                  if (not f(tag)) {
-                     abort = true;
-                     return false;
+               auto tag = pair.GetValHandle()->GetHandle();
+               auto const end = tag + (tag_count - cookie);
+               cookie = 0;
+               while(tag != end) {
+                  if constexpr (CT::Bool<decltype(f(tag))>) {
+                     if (not f(tag)) {
+                        abort = true;
+                        return false;
+                     }
                   }
+                  else f(tag);
+                  ++tag;
                }
-               else f(tag);
-               ++tag;
-            }
-            return true;
-         });
-         if (abort)
-            return;
-
-         self.GetRecsInner().Apply([&f,&cookie,&abort](auto& pair) /*noexcept_if(f)*/ {
-            const size_t recipe_count = pair.GetValHandle()->GetCount();
-            if (cookie >= recipe_count) {
-               cookie -= recipe_count;
                return true;
-            }
+            });
+            if (abort)
+               return;
+         }
 
-            auto recipe = pair.GetValHandle()->GetHandle();
-            auto const end = recipe + (recipe_count - cookie);
-            cookie = 0;
-            while(recipe != end) {
-               if constexpr (CT::Bool<decltype(f(recipe))>) {
-                  if (not f(recipe)) {
-                     abort = true;
-                     return false;
+         if (not self.GetRecsInner().IsEmpty()) {
+            self.GetRecsInner().Apply([&f,&cookie,&abort](auto& pair) /*noexcept_if(f)*/ {
+               const size_t recipe_count = pair.GetValHandle()->GetCount();
+               if (cookie >= recipe_count) {
+                  cookie -= recipe_count;
+                  return true;
+               }
+
+               auto recipe = pair.GetValHandle()->GetHandle();
+               auto const end = recipe + (recipe_count - cookie);
+               cookie = 0;
+               while(recipe != end) {
+                  if constexpr (CT::Bool<decltype(f(recipe))>) {
+                     if (not f(recipe)) {
+                        abort = true;
+                        return false;
+                     }
                   }
+                  else f(recipe);
+                  ++recipe;
                }
-               else f(recipe);
-               ++recipe;
-            }
-            return true;
-         });
-         if (abort)
-            return;
-
-         self.GetMessInner().Apply([&f,&cookie](auto& pair) /*noexcept_if(f)*/ {
-            const size_t data_count = pair.GetValHandle()->GetCount();
-            if (cookie >= data_count) {
-               cookie -= data_count;
                return true;
-            }
+            });
+            if (abort)
+               return;
+         }
 
-            auto data = pair.GetValHandle()->GetHandle();
-            auto const end = data + (data_count - cookie);
-            cookie = 0;
-            while(data != end) {
-               if constexpr (CT::Bool<decltype(f(data))>) {
-                  if (not f(data))
-                     return false;
+         if (not self.GetMessInner().IsEmpty()) {
+            self.GetMessInner().Apply([&f,&cookie](auto& pair) /*noexcept_if(f)*/ {
+               const size_t data_count = pair.GetValHandle()->GetCount();
+               if (cookie >= data_count) {
+                  cookie -= data_count;
+                  return true;
                }
-               else f(data);
-               ++data;
-            }
-            return true;
-         });
+
+               auto data = pair.GetValHandle()->GetHandle();
+               auto const end = data + (data_count - cookie);
+               cookie = 0;
+               while(data != end) {
+                  if constexpr (CT::Bool<decltype(f(data))>) {
+                     if (not f(data))
+                        return false;
+                  }
+                  else f(data);
+                  ++data;
+               }
+               return true;
+            });
+         }
       }
    };
 }

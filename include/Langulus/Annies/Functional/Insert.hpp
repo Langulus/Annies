@@ -184,10 +184,17 @@ namespace Langulus::Annies::Component
          if constexpr (sizeof...(an) == 0) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>) {
-               if constexpr (CT::Handle<A1>)
-                  self.AbsorbType(Copy(a1));
-               else
-                  self.DeduceType(LglsFwd(a1));
+               try {
+                  if constexpr (CT::Handle<A1>)
+                     self.AbsorbType(Copy(a1));
+                  else
+                     self.DeduceType(LglsFwd(a1));
+               }
+               catch (...) {
+                  // Arguments of different types require deepening     
+                  if constexpr (CT::TypeErased<C>)
+                     return ThisCom::InsertByDeepeningInner(LglsFwd(a1), LglsFwd(an)...); //TODO insert at specific place
+               }
             }
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
@@ -208,27 +215,10 @@ namespace Langulus::Annies::Component
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
          }
-         else if constexpr (requires { typename C::DeepType; }) {
+         else {
             // Arguments of different types require deepening        
-            static_assert(not Same<A1, Describe> and ((not Same<AN, Describe>) and ...),
-               "Can't intermix different types with Describe intent. "
-               "Insert them separately."
-            );
-
-            using DT = typename C::DeepType;
-            C deepened;
-            deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
-            deepened.Insert(DT {Langulus::Piecewise, LglsFwd(a1)});
-           (deepened.Insert(DT {Langulus::Piecewise, LglsFwd(an)}), ...);
-            /*C deepened {Langulus::Piecewise, DT {Langulus::Absorb, Abandon {self}},
-                                             DT {Langulus::Piecewise, LglsFwd(a1)},
-                                             DT {Langulus::Piecewise, LglsFwd(an)}...};*///TODO actually insert at the desired place
-                                             
-            new (&self) C {Langulus::Absorb, Abandon{deepened}};
-            if_available(self.SetHashInner(0));
-            return 2 + sizeof...(an);
+            return ThisCom::InsertByDeepeningInner(LglsFwd(a1), LglsFwd(an)...); //TODO insert at specific place
          }
-         else LglsError("Can't deepen to incorporate differently typed arguments");
          
          size_t const lhs_count = self.GetCount();
          if (lhs_count == 0) {
@@ -278,7 +268,7 @@ namespace Langulus::Annies::Component
 
             try {
                InsertInner(to, LglsFwd(a1));
-               (InsertInner(to, LglsFwd(an)), ...);
+              (InsertInner(to, LglsFwd(an)), ...);
             }
             catch (...) {
                // Account for throws inside constructors             
@@ -421,10 +411,17 @@ namespace Langulus::Annies::Component
          if constexpr (sizeof...(an) == 0) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>) {
-               if constexpr (CT::Handle<A1>)
-                  self.AbsorbType(Copy(a1));
-               else
-                  self.DeduceType(LglsFwd(a1));
+               try {
+                  if constexpr (CT::Handle<A1>)
+                     self.AbsorbType(Copy(a1));
+                  else
+                     self.DeduceType(LglsFwd(a1));
+               }
+               catch (...) {
+                  // Arguments of different types require deepening     
+                  if constexpr (CT::TypeErased<C>)
+                     return ThisCom::InsertByDeepeningInner(LglsFwd(a1), LglsFwd(an)...);
+               }
             }
                
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
@@ -445,27 +442,10 @@ namespace Langulus::Annies::Component
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
          }
-         else if constexpr (requires { typename C::DeepType; }) {
+         else {
             // Arguments of different types require deepening        
-            static_assert(not Same<A1, Describe> and ((not Same<AN, Describe>) and ...),
-               "Can't intermix different types with Describe intent. "
-               "Insert them separately."
-            );
-
-            using DT = typename C::DeepType;
-            C deepened;
-            deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
-            deepened.Insert(DT {Langulus::Piecewise, LglsFwd(a1)});
-           (deepened.Insert(DT {Langulus::Piecewise, LglsFwd(an)}), ...);
-
-            /*C deepened {Langulus::Piecewise, DT {Langulus::Absorb, Abandon {self}},
-                                             DT {Langulus::Piecewise, LglsFwd(a1)},
-                                             DT {Langulus::Piecewise, LglsFwd(an)}...};*/
-            new (&self) C {Langulus::Absorb, Abandon{deepened}};
-            if_available(self.SetHashInner(0));
-            return 2 + sizeof...(an);
+            return ThisCom::InsertByDeepeningInner(LglsFwd(a1), LglsFwd(an)...);
          }
-         else LglsError("Can't deepen to incorporate differently typed arguments");
 
          // Reallocate/branch out                                    
          size_t const lhs_count = self.GetCount();
@@ -1064,7 +1044,36 @@ namespace Langulus::Annies::Component
          ++to;
       }
    }
-   
+
+   /// MARK: InsertByDeepeningInner                                           
+   TEMPLATE template<class A1, class...AN, CT::IndexedLinearly C>
+   size_t LGLSCOM::InsertByDeepeningInner(this C& self, A1&& a1, AN&&...an) {
+      if constexpr (requires { typename C::DeepType; }) {
+         // Arguments of different types require deepening              
+         static_assert(not Same<A1, Describe> and ((not Same<AN, Describe>) and ...),
+            "Can't intermix different types with Describe intent. "
+            "Insert them separately."
+         );
+
+         using DT = typename C::DeepType;
+         C deepened;
+         deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
+         deepened.Insert(DT {Langulus::Piecewise, LglsFwd(a1)});
+        (deepened.Insert(DT {Langulus::Piecewise, LglsFwd(an)}), ...);
+
+         /*C deepened {Langulus::Piecewise, DT {Langulus::Absorb, Abandon {self}},
+                                          DT {Langulus::Piecewise, LglsFwd(a1)},
+                                          DT {Langulus::Piecewise, LglsFwd(an)}...};*/
+         new (&self) C {Langulus::Absorb, Abandon{deepened}};
+         if_available(self.SetHashInner(0));
+         return 2 + sizeof...(an);
+      }
+      else {
+         LglsError("Can't deepen to incorporate differently typed arguments");
+         return 0;
+      }
+   }
+
    /// MARK: CheckState                                                    
    /// Check state compatibility for composition. Rules are:               
    /// 1. An invalid container is compatible with any other                

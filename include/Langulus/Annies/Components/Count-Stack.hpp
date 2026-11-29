@@ -84,7 +84,17 @@ namespace Langulus::Annies::Component
       constexpr void ConstructDefault(this auto& self) noexcept {
          ThisCom::SetCountInner(0);
       }
-      
+
+      /// MARK: SliceFrom                                                     
+      /// Transfer from any kind of container, respecting intents.            
+      /// Do it for a particular dimension.                                   
+      ///   @param intent The intent and container to transfer from.          
+      template<Cid D, class C, CT::Intent I> requires CT::Container<I>
+      void SliceFrom(this C& self, I&& intent) {
+         static_assert(CT::Disowned<I>);
+         ThisCom::SetCountInner(intent->GetCount());
+      }
+
       /// Transfer from any kind of container, respecting intents             
       ///   @attention this is noop when constructing from deep intents,      
       ///      since element constructors might throw and stuff be partially  

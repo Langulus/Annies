@@ -360,7 +360,7 @@ namespace Langulus::CTTI
 
    /// Rule for serializing any container to bytes, deep or sparse            
    template<class C> requires (CT::Container<Decay<C>> 
-                      and not ::std::is_same_v<Decay<C>, Annies::Neat>)
+                      and not ::std::is_same_v<Decay<C>, Annies::Neat>) //TODO why not neat?
    void SerializationRule<Annies::Bytes, C>::Serialize(
       ConstAll<C&> may_be_sparse, Annies::Bytes& out, Context* context
    ) {
@@ -368,28 +368,53 @@ namespace Langulus::CTTI
       DC const& self = DenseCast(may_be_sparse);
       S::BeginScope(self, out, context);
 
-      if_constexpr_type_erased(DC) {
-         //                                                             
-         // Serialize a type-erased container                           
-         const auto T = self.GetType();
-         const auto bytes_meta = MetaDataOf<Annies::Bytes>();
-         auto serializer = T.GetMorphism(bytes_meta).serialize;
-         LglsAssert(serializer, "Missing serializer",
-            " from ", T.GetName(), " to ", bytes_meta.GetName());
-
-         self.Apply([&](auto const& item) {
-            serializer(item.GetRaw(), &out, context);
-         });
-      }
-      #if not LANGULUS(FORCE_TYPE_ERASURE)
-      else {
-         //                                                             
-         // Serialize a statically-typed container                      
-         self.Apply([&](auto const& item) {
-            Langulus::Serialize(*item, out, context);
-         });
-      }
-      #endif
+      DC::GetDimensions().ForEach([&]<unsigned ID> {
+         if_constexpr_type_erased(DC) {
+            //                                                          
+            // Serialize a type-erased container                        
+            const auto T = self.template GetType<ID>();
+            const auto bytes_meta = MetaDataOf<Annies::Bytes>();
+            const auto& morphism = T.GetMorphism(bytes_meta);
+            const auto& morphism_origin = T.GetOrigin().GetMorphism(bytes_meta);
+            if (morphism.serialize) {
+               self.Apply([&](auto const& item) {
+                  morphism.serialize(item.template GetRawVoid<ID>(), &out, context);
+               });
+            }
+            else if (morphism_origin.serialize) {
+               self.Apply([&](auto const& item) {
+                  morphism_origin.serialize(item.template GetDense<ID>().data, &out, context);
+               });
+            }
+            else if (morphism.convert) {
+               alignas(Annies::Bytes) uint8_t local_memory[sizeof(Annies::Bytes)];
+               auto local_memory_as_bytes = reinterpret_cast<Annies::Bytes*>(local_memory);
+               morphism.convert(self.template GetRawVoid<ID>(), local_memory_as_bytes);
+               out += *local_memory_as_bytes;
+               local_memory_as_bytes->~Bytes();
+            }
+            else if (morphism_origin.convert) {
+               alignas(Annies::Bytes) uint8_t local_memory[sizeof(Annies::Bytes)];
+               auto local_memory_as_bytes = reinterpret_cast<Annies::Bytes*>(local_memory);
+               morphism_origin.convert(self.template GetDense<ID>().data, local_memory_as_bytes);
+               out += *local_memory_as_bytes;
+               local_memory_as_bytes->~Bytes();
+            }
+            else {
+               LglsError("Missing serializer/converter",
+                  " from ", T.GetName(), " to ", bytes_meta.GetName());
+            }
+         }
+         #if not LANGULUS(FORCE_TYPE_ERASURE)
+         else {
+            //                                                          
+            // Serialize a statically-typed container                   
+            self.Apply([&](auto const& item) {
+               Langulus::Serialize(*item, out, context);//TODO will serialize dimension times the same thing, needs fix
+            });
+         }
+         #endif
+      });
 
       S::EndScope(self, out, context);
    }
