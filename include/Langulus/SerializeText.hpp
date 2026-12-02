@@ -7,8 +7,8 @@
 ///                                                                           
 #pragma once
 #include "Text.hpp"
-#include "Bytes.hpp"
-#include "Recipe.hpp"
+//#include "Bytes.hpp"
+//#include "Recipe.hpp"
 #include <Langulus/CT/Serializer.hpp>
 #include <Langulus/CT/Derived.hpp>
 #include <Langulus/CT/Charged.hpp>
@@ -74,12 +74,12 @@ namespace Langulus::CTTI
       
       static void Empty(RTTI::DMeta type, size_t i, T& to, Context* = nullptr) {
          if constexpr (CriticalFailure) {
-            LglsError("Item #", i, " of type `", type.GetName(),
+            LglsError("Item #", i, " of type `", type.GetShortestUnambiguousToken(),
                "` was serialized to an empty `Text`");
          }
          else {
             to += Serial::OpenComment.Token;
-            to += type.GetName();
+            to += type.GetShortestUnambiguousToken();
             to += " -> empty Text";
             to += Serial::CloseComment.Token;
          }
@@ -87,12 +87,12 @@ namespace Langulus::CTTI
       
       static void Error(RTTI::DMeta type, size_t i, T& to, Context* = nullptr) {
          if constexpr (CriticalFailure) {
-            LglsError("Item #", i, " of type `", type.GetName(),
+            LglsError("Item #", i, " of type `", type.GetShortestUnambiguousToken(),
                "` failed to convert to `Text`");
          }
          else {
             to += Serial::OpenComment.Token;
-            to += type.GetName();
+            to += type.GetShortestUnambiguousToken();
             to += " -> Text failed";
             to += Serial::CloseComment.Token;
          }
@@ -128,46 +128,6 @@ namespace Langulus::CTTI
       }
    };
    
-   /// Rule for serializing Bytes to Text. Prefixes 0x.                       
-   template<>
-   struct SerializationRule<Annies::Text, Annies::Bytes> {
-      using S = Serializer<Annies::Text>;
-      using Context = typename S::Context;
-
-      static void Serialize(Annies::Bytes const& item, Annies::Text& out, Context*) {
-         out += Serial::OpenByte.Token;
-         out.Reserve(item.GetCount()*2);
-         ::std::array<char, sizeof(Byte) * 2> temp;
-         auto from = item.GetRaw();
-         const auto fromEnd = item.GetRawEnd();
-         while (from != fromEnd) {
-            ::fmt::format_to_n(temp.data(), 2, "{:02X}", from->value);
-            out += Annies::Text(temp);
-            ++from;
-         }
-         out += Serial::CloseByte.Token;
-      }
-   };
-   
-   /// Rule for serializing Recipe to Text                                    
-   template<>
-   struct SerializationRule<Annies::Text, Annies::Recipe> {
-      using S = Serializer<Annies::Text>;
-      using Context = typename S::Context;
-
-      static void Serialize(Annies::Recipe const& recipe, Annies::Text& out, Context* context) {
-         // What is this a recipe for?                                  
-         out += recipe.GetTarget().GetShortestUnambiguousToken();
-         out += recipe.GetCharge();
-
-         // Serialize the descriptor                                    
-         auto argument = recipe.GetDescriptor();
-         out += Serial::OpenScope.Token;
-         Langulus::Serialize(argument, out, context);
-         out += Serial::CloseScope.Token;
-      }
-   };
-   
    /// Rule for serializing characters to Text. Wraps them in ''.             
    template<CT::Character C>
    struct SerializationRule<Annies::Text, C> {
@@ -193,70 +153,6 @@ namespace Langulus::CTTI
             out += Annies::Text {items};
          else for (auto& i : items)
             Langulus::Serialize(i, out);
-      }
-   };
-
-   /// Rule for serializing verbs to Text.                                    
-   template<CT::Executable V>
-   struct SerializationRule<Annies::Text, V> {
-      using S = Serializer<Annies::Text>;
-      using Context = typename S::Context;
-
-      static void Serialize(ConstAll<V&> may_be_sparse, Annies::Text& out, Context* context) {
-         auto& verb = DenseCast(may_be_sparse);
-         auto& output = verb.GetOutput();
-         if (verb.IsDone() and output) {
-            // If verb has been executed with output, just dump the     
-            // output                                                   
-            Langulus::Serialize(output, out, context);
-            return;
-         }
-
-         // If reached, then verb hasn't been executed yet.             
-         // Let's check if there's a source in which verb is executed.  
-         auto& source = verb.GetLHS();
-         if (source.IsValid()) {
-            S::BeginScope(source, out, context);
-            Langulus::Serialize(source, out, context);
-            S::EndScope(source, out, context);
-         }
-
-         // After the source, we decide whether to write verb token or  
-         // verb operator, depending on the verb definition, state and  
-         // charge                                                      
-         bool writtenAsToken = false;
-         const auto token = verb.GetOperatorToken(writtenAsToken);
-         if (writtenAsToken and source.IsValid())
-            out += ' ';
-         out += token;
-
-         // Now it's time to take care of the arguments                 
-         auto argument = verb.GetRHS();
-         if (not argument.IsValid())
-            return;
-         
-         if (not S::BeginScope(argument, out, context) and writtenAsToken)
-            out += ' ';
-         Langulus::Serialize(argument, out, context);
-         S::EndScope(argument, out, context);
-      }
-   };
-
-   /// Rule for serializing tags to Text.                                     
-   template<CT::Tag T>
-   struct SerializationRule<Annies::Text, T> {
-      using S = Serializer<Annies::Text>;
-      using Context = typename S::Context;
-
-      static void Serialize(T const& tag, Annies::Text& out, Context* context) {
-         // Tag name                                                    
-         out += tag.GetTag().GetName();
-
-         // Serialize the data                                          
-         auto argument = tag.GetData();
-         out += Serial::OpenScope.Token;
-         Langulus::Serialize(argument, out, context);
-         out += Serial::CloseScope.Token;
       }
    };
 

@@ -6,6 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
+#include "Text.hpp"
 #include "Many.hpp"
 #include "TMany.hpp"
 #include "TMap.hpp"

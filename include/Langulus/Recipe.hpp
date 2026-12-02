@@ -268,3 +268,27 @@ namespace Langulus::Annies::Component
    template LANGULUS_IMPORT() bool  Inner::RecipeBase::IsMissingDeep<Recipe>(this Recipe const& self) noexcept;
 }
 #endif
+
+#ifdef LANGULUS_TEXT_INCLUDED
+namespace Langulus::CTTI
+{
+   /// Rule for serializing Recipe to Text                                    
+   template<>
+   struct SerializationRule<Annies::Text, Annies::Recipe> {
+      using S = Serializer<Annies::Text>;
+      using Context = typename S::Context;
+
+      static void Serialize(Annies::Recipe const& recipe, Annies::Text& out, Context* context) {
+         // What is this a recipe for?                                  
+         out += recipe.GetTarget().GetShortestUnambiguousToken();
+         out += recipe.GetCharge();
+
+         // Serialize the descriptor                                    
+         auto argument = recipe.GetDescriptor();
+         out += Serial::OpenScope.Token;
+         Langulus::Serialize(argument, out, context);
+         out += Serial::CloseScope.Token;
+      }
+   };
+}
+#endif

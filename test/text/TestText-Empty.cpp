@@ -17,6 +17,7 @@ TEST_CASE_TEMPLATE("Test empty Text", TestType
    , Types<Text, ScopedElement<int>>
    , Types<Text, ScopedElement<Many>>
    , Types<Text, ScopedElement<RT>>
+   , Types<Text, ScopedElement<char>>
 
    , Types<Text, ScopedElement<Text*>>
    , Types<Text, ScopedElement<int*>>
@@ -526,20 +527,22 @@ TEST_CASE_TEMPLATE("Test empty Text", TestType
       }
 
       /// MARK: Erase                                                         
-      WHEN("Erase non-existent value") {
-         size_t removed = 0;
-         REQUIRE_NOTHROW(removed = pack.Erase(*element));
+      if constexpr (Same<E, char>) {
+         WHEN("Erase non-existent value") {
+            size_t removed = 0;
+            REQUIRE_NOTHROW(removed = pack.Erase(*element));
 
-         Text_CheckState_Default(pack);
+            Text_CheckState_Default(pack);
 
-         REQUIRE(removed == 0);
+            REQUIRE(removed == 0);
 
-         BenchmarkTextStd("Empty/Erase", 30, 100,
-            T temp,              temp.Erase(*element),
-            stdstr temp_std,     temp_std.erase(std::remove_if(temp_std.begin(), temp_std.end(), [&element] (auto& value) {
-                                    return value == *element;
-                                 }), temp_std.end());
-         );
+            BenchmarkTextStd("Empty/Erase", 30, 100,
+               T temp,              temp.Erase(*element),
+               stdstr temp_std,     temp_std.erase(std::remove_if(temp_std.begin(), temp_std.end(), [&element] (auto& value) {
+                                       return value == *element;
+                                    }), temp_std.end());
+            );
+         }
       }
 
       WHEN("Erase non-existent index") {

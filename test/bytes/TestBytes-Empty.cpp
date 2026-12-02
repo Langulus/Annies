@@ -493,7 +493,7 @@ TEST_CASE_TEMPLATE("Test empty Bytes", TestType
       }
 
       /// MARK: Erase                                                         
-      WHEN("Erase non-existent value") {
+      /*WHEN("Erase non-existent value") { //TODO should work only if E is Byte, but not included in test
          size_t removed = 0;
          REQUIRE_NOTHROW(removed = pack.Erase(*element));
 
@@ -507,7 +507,7 @@ TEST_CASE_TEMPLATE("Test empty Bytes", TestType
                                     return value == *element;
                                  }), temp_std.end());
          );
-      }
+      }*/
 
       WHEN("Erase non-existent index") {
          size_t removed = 0;

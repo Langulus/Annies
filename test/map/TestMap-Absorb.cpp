@@ -38,6 +38,8 @@ namespace Langulus::Annies
 
 
 TEST_CASE_TEMPLATE("Test absorb-constructed Map/TMap", TestType
+   , Types<Map, ScopedElement<RT*>,     ScopedElement<RT*>>
+
    // Elements are not allocated by the memory manager                  
    , Types<Map, ScopedElement<Text>,    ScopedElement<Text>>
    , Types<Map, ScopedElement<int>,     ScopedElement<int>>
@@ -48,7 +50,6 @@ TEST_CASE_TEMPLATE("Test absorb-constructed Map/TMap", TestType
    , Types<Map, ScopedElement<Text*>,   ScopedElement<Text*>>
    , Types<Map, ScopedElement<int*>,    ScopedElement<int*>>
    , Types<Map, ScopedElement<Any*>,    ScopedElement<Any*>>
-   , Types<Map, ScopedElement<RT*>,     ScopedElement<RT*>>
    , Types<Map, ScopedElement<char*>,   ScopedElement<char*>>
 
    , Types<Map, ScopedElement<Text**>,  ScopedElement<Text**>>

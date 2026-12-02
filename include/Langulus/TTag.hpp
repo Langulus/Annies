@@ -226,3 +226,26 @@ namespace Langulus::Annies::Component
          } \
       }; \
    }
+
+#ifdef LANGULUS_TEXT_INCLUDED
+namespace Langulus::CTTI
+{
+   /// Rule for serializing tags to Text.                                     
+   template<CT::Tag T>
+   struct SerializationRule<Annies::Text, T> {
+      using S = Serializer<Annies::Text>;
+      using Context = typename S::Context;
+
+      static void Serialize(T const& tag, Annies::Text& out, Context* context) {
+         // Tag name                                                    
+         out += tag.GetTag().GetName();
+
+         // Serialize the data                                          
+         auto argument = tag.GetData();
+         out += Serial::OpenScope.Token;
+         Langulus::Serialize(argument, out, context);
+         out += Serial::CloseScope.Token;
+      }
+   };
+}
+#endif

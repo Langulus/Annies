@@ -712,3 +712,7 @@ LANGULUS_MORPHISM_CONCEPT_CUSTOM(CT::Time, { return Annies::Text::Format({}, fro
 ///   before this is included, there will be missing converters. Play it safe.
 //TODO maybe if we start merging reflections from multiple places? i bet's it's gonna be REALLY slow
 #include "SerializeText.hpp"
+
+#ifndef LANGULUS_TEXT_INCLUDED
+#define LANGULUS_TEXT_INCLUDED
+#endif

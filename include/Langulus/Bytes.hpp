@@ -303,3 +303,29 @@ namespace Langulus::Annies
 LANGULUS_MORPHISM_CONCEPT(CT::POD, Annies::Bytes);
 
 #include "SerializeBytes.hpp"
+
+#ifdef LANGULUS_TEXT_INCLUDED
+namespace Langulus::CTTI
+{
+   /// Rule for serializing Bytes to Text. Prefixes 0x.                       
+   template<>
+   struct SerializationRule<Annies::Text, Annies::Bytes> {
+      using S = Serializer<Annies::Text>;
+      using Context = typename S::Context;
+
+      static void Serialize(Annies::Bytes const& item, Annies::Text& out, Context*) {
+         out += Serial::OpenByte.Token;
+         out.Reserve(item.GetCount()*2);
+         ::std::array<char, sizeof(Byte) * 2> temp;
+         auto from = item.GetRaw();
+         const auto fromEnd = item.GetRawEnd();
+         while (from != fromEnd) {
+            ::fmt::format_to_n(temp.data(), 2, "{:02X}", from->value);
+            out += Annies::Text(temp);
+            ++from;
+         }
+         out += Serial::CloseByte.Token;
+      }
+   };
+}
+#endif

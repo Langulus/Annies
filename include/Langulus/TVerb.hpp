@@ -668,3 +668,54 @@ namespace Langulus::Annies
       using Annies::TVerb<P>::TVerb; \
       using ExtendTypes = Types<__VA_ARGS__>; \
    }; }
+
+#ifdef LANGULUS_TEXT_INCLUDED
+namespace Langulus::CTTI
+{
+   /// Rule for serializing verbs to Text.                                    
+   template<CT::Executable V>
+   struct SerializationRule<Annies::Text, V> {
+      using S = Serializer<Annies::Text>;
+      using Context = typename S::Context;
+
+      static void Serialize(ConstAll<V&> may_be_sparse, Annies::Text& out, Context* context) {
+         auto& verb = DenseCast(may_be_sparse);
+         auto& output = verb.GetOutput();
+         if (verb.IsDone() and output) {
+            // If verb has been executed with output, just dump the     
+            // output                                                   
+            Langulus::Serialize(output, out, context);
+            return;
+         }
+
+         // If reached, then verb hasn't been executed yet.             
+         // Let's check if there's a source in which verb is executed.  
+         auto& source = verb.GetLHS();
+         if (source.IsValid()) {
+            S::BeginScope(source, out, context);
+            Langulus::Serialize(source, out, context);
+            S::EndScope(source, out, context);
+         }
+
+         // After the source, we decide whether to write verb token or  
+         // verb operator, depending on the verb definition, state and  
+         // charge                                                      
+         bool writtenAsToken = false;
+         const auto token = verb.GetOperatorToken(writtenAsToken);
+         if (writtenAsToken and source.IsValid())
+            out += ' ';
+         out += token;
+
+         // Now it's time to take care of the arguments                 
+         auto argument = verb.GetRHS();
+         if (not argument.IsValid())
+            return;
+         
+         if (not S::BeginScope(argument, out, context) and writtenAsToken)
+            out += ' ';
+         Langulus::Serialize(argument, out, context);
+         S::EndScope(argument, out, context);
+      }
+   };
+}
+#endif
