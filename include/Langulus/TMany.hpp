@@ -87,7 +87,11 @@ namespace Langulus::Annies
       constexpr TMany(A1&& a1, AN&&...an) {
          if constexpr (sizeof...(AN) == 0 and not CT::BoundedArray<A1>) {
             if constexpr (SameAsOneOf<Deint<A1>, TMany, Many>) {
-               LglsAssumeUser(not SameAsOneOf<T, TMany, Many>,
+               // LOCAL (not upstream): a TMany<T> argument is always this  
+               // very container (an element would be a T), so only a Many
+               // argument is ambiguous. TMany<Many> asserted on every     
+               // reallocation (HeapMovable::AllocateMore, Art::Commit).   
+               LglsAssumeUser(Same<Deint<A1>, TMany> or not SameAsOneOf<T, TMany, Many>,
                   "Ambiguous use of construction "
                   "- you should use tag-dispatch with first argument either Absorb "
                   "(if you want to overwrite the container itself) or Piecewise "
@@ -142,7 +146,7 @@ namespace Langulus::Annies
       template<class A>
       constexpr TMany& operator = (A&& argument) {
          if constexpr (SameAsOneOf<Deint<A>, TMany, Many>) {
-            LglsAssumeUser(not SameAsOneOf<T, TMany, Many>,
+            LglsAssumeUser(Same<Deint<A>, TMany> or not SameAsOneOf<T, TMany, Many>,
                "Ambiguous use of assignment "
                "- you should use either AssignAbsorb (if you want to overwrite "
                "the container itself) or Assign (if you want to overwrite the "

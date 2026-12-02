@@ -71,6 +71,7 @@ add_langulus_test(LangulusAnniesTest-Map
    SOURCES	   map/TestMap-Empty.cpp
                map/TestMap-Absorb.cpp
                map/TestMap-Piecewise.cpp
+               map/TestMap-Reallocation.cpp
 
    LIBRARIES   LangulusAnnies
 )

@@ -266,8 +266,14 @@ namespace Langulus::Annies::Component
             if (reallocated != al) {
                // Memory moved, and we should move all elements with    
                // it. We're moving to new memory, so no reverse is      
-               // required.                                             
+               // required. Footers are transferred first, so that the  
+               // new reserve is set, and every dimension's elements and
+               // footers are located according to the new layout when  
+               // moving elements. Abandoning elements zeroes the source
+               // entries, so transferring footers afterwards would lose
+               // them.                                                 
                ThisCom::SetHeapInner(static_cast<void*>(reallocated->GetBlockStart() + request.mHeaderBytes));
+               self.TransferAllHeapRequests(previous, request.mReserved);
 
                if (previous.GetCount()) {
                   auto to = self.GetHandle().ForceMutable();
@@ -288,8 +294,6 @@ namespace Langulus::Annies::Component
                      throw;
                   }
                }
-
-               self.TransferAllHeapRequests(previous, request.mReserved);
             }
             else {
                // Memory didn't move, make sure we don't free anything  
@@ -416,6 +420,15 @@ namespace Langulus::Annies::Component
             }
          });
          return to_footer;
+      }
+
+      /// MARK: GetLocalData                                                  
+      /// Helper function that navigates to the start of the elements of a    
+      /// given dimension, for a custom reserve count                         
+      template<Cid SID, CT::Container C>
+      auto* GetLocalData(this C&& self, size_t const reserved) assumptious {
+         return self.template GetLocalHeap<SID>(reserved)
+              - reserved * self.template GetStride<SID>();
       }
 
       /// MARK: GetGlobalHeap                                                 
@@ -710,14 +723,33 @@ namespace Langulus::Annies::Component
          }
       }
 
+      /// MARK: RemapDimension                                                
+      /// Move the elements of a dimension onto the new reserve. Each         
+      /// dimension (except the first one) is located after the elements and 
+      /// footer of the previous dimension, so it moves whenever the reserved 
+      /// count changes.                                                      
+      ///   @attention newly reserved elements are left uninitialized         
+      ///   @attention works on one dimension at a time!                      
+      ///   @param oldReserved the currently reserved number of elements      
+      ///   @param newReserved the newly reserved number of elements          
+      template<Cid SID, bool SHRINKING, CT::Container C>
+      void RemapDimension(this C& self, size_t const oldReserved, size_t const newReserved) {
+         static_assert(SID != Id::First, "First dimension never moves");
+         const auto to   = self.template GetLocalData<SID>(newReserved);
+         const auto from = self.template GetLocalData<SID>(oldReserved);
+         const auto kept = SHRINKING ? newReserved : oldReserved;
+         memmove(to, from, kept * self.template GetStride<SID>());
+      }
+
       /// MARK: RemapAllHeapRequests                                          
-      /// Move all bits and pieces of footer requests that need to move when  
-      /// reserved count increases or decreases.                              
+      /// Move all bits and pieces of footer requests and dimensions that     
+      /// need to move when reserved count increases or decreases.            
       ///   @attention works on all dimensions at once                        
       ///   @attention changes the reserved count (if changeable)             
       template<CT::Container C>
       void RemapAllHeapRequests(this C& self, size_t const newReserved) {
-         if constexpr (C::template CountHeapFooterRequests<Id::First>() > 0) {
+         constexpr bool HasFooters = C::template CountHeapFooterRequests<Id::First>() > 0;
+         if constexpr (HasFooters or Id::Count > 1) {
             const auto oldReserved = self.GetReserved();
             LglsAssumeDev(newReserved != oldReserved,
                "Should be called only when different");
@@ -725,18 +757,36 @@ namespace Langulus::Annies::Component
             if (newReserved > oldReserved) {
                // When newReserved is larger than reserved, stuff has to
                // move left to right, so it must be done in reverse so  
-               // that we don't destroy any data. The newly formed gaps 
-               // need to be filled with zeroes.                        
-               self.template RemapGlobalHeapRequests<false>(oldReserved, newReserved);
-               Id::ForEach([&]<Cid D> {
-                  self.template RemapLocalHeapRequests<D, false>(oldReserved, newReserved);
-               });
+               // that we don't destroy any data: the global footer     
+               // first, then each dimension's footer and elements,     
+               // starting from the last dimension. The newly formed    
+               // gaps in footers need to be filled with zeroes.        
+               if constexpr (HasFooters)
+                  self.template RemapGlobalHeapRequests<false>(oldReserved, newReserved);
+
+               const auto remap = [&]<Cid D> {
+                  if constexpr (HasFooters)
+                     self.template RemapLocalHeapRequests<D, false>(oldReserved, newReserved);
+                  if constexpr (D != Id::First)
+                     self.template RemapDimension<D, false>(oldReserved, newReserved);
+               };
+
+               [&]<size_t...I>(::std::index_sequence<I...>) {
+                  (LglsLamb(remap, Id::template At<Id::Count - 1 - I>), ...);
+               }(::std::make_index_sequence<Id::Count>{});
             }
             else {
+               // When newReserved is smaller than reserved, stuff has  
+               // to move right to left, so it is done in order.        
                Id::ForEach([&]<Cid D> {
-                  self.template RemapLocalHeapRequests<D, true>(oldReserved, newReserved);
+                  if constexpr (D != Id::First)
+                     self.template RemapDimension<D, true>(oldReserved, newReserved);
+                  if constexpr (HasFooters)
+                     self.template RemapLocalHeapRequests<D, true>(oldReserved, newReserved);
                });
-               self.template RemapGlobalHeapRequests<true>(oldReserved, newReserved);
+
+               if constexpr (HasFooters)
+                  self.template RemapGlobalHeapRequests<true>(oldReserved, newReserved);
             }
          }
 
@@ -751,7 +801,7 @@ namespace Langulus::Annies::Component
       template<CT::Container C>
       void TransferAllHeapRequests(this C& self, CT::Container auto const& oldSelf, size_t const newReserved) {
          if constexpr (C::template CountHeapFooterRequests<Id::First>() > 0) {
-            const auto oldReserved = self.GetReserved();
+            const auto oldReserved = oldSelf.GetReserved();
             LglsAssumeDev(newReserved != oldReserved,
                "Should be called only when different");
             LglsAssumeDev(self.GetHeapInner() != oldSelf.GetHeapInner(),
@@ -916,7 +966,7 @@ namespace Langulus::Annies::Component
             if constexpr (CT::Contiguous<C1>)
                memcpy(dst.GetRaw(), src.GetRaw(), from.GetBytesize() + size_t(CT::NullTerminated<C1,C2>));
             else
-               memcpy(dst.GetRaw(), src.GetRaw(), from.GetStride() * from.GetReserved());
+               memcpy(dst.GetRaw(), src.GetRaw(), from.template GetStride<D>() * from.GetReserved());
 
             if constexpr (CT::NullTerminated<C1> and not CT::NullTerminated<C2>) {
                // Make sure last byte is zero                           

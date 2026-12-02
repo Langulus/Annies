@@ -26,8 +26,8 @@ namespace Langulus::Annies::Component
    ///   @param rhs right container                                        
    ///   @return true if the two containers are identical                  
    TEMPLATE template<Cid SID, CT::Container LHS, CT::Container RHS>
-   requires (LGLSCOM::template Relevant<SID> and CT::NoIntent<RHS>)
-   constexpr bool LGLSCOM::CompareEqual(this LHS const& lhs, RHS const& rhs) {
+   constexpr bool LGLSCOM::CompareEqual(this LHS const& lhs, RHS const& rhs)
+   requires (Relevant<SID> and CT::NoIntent<RHS>) {
       if consteval {
          // Heap should be empty at compile-time                     
          //TODO what about stacks??

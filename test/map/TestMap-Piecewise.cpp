@@ -142,6 +142,12 @@ TEST_CASE_TEMPLATE("Test piecewise-constructed Map/TMap", TestType
       const ScopedE1 element1{555};
       const ScopedE2 element2{111};
 
+      if constexpr (CT::Sparse<E2>) {
+         TPair pair{*originalElement1, *originalElement2};
+         REQUIRE(pair.GetValEntries() != nullptr);
+         REQUIRE(pair.GetValHandle().GetEntries() == pair.GetValEntries());
+      }
+
       auto originalElement_movable1_1 = *originalElement1;
       auto originalElement_movable1_2 = *originalElement1;
       auto originalElement_movable1_3 = *originalElement1;

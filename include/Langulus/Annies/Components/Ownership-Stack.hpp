@@ -143,7 +143,8 @@ namespace Langulus::Annies::Component
       template<Cid D, class SELF, CT::Intent I> requires CT::Container<I>
       void SliceFrom(this SELF& self, I&& intent) {
          static_assert(CT::Disowned<I>);
-         if constexpr (SELF::CanBeDisowned and requires { intent->template GetAllocation<D>(); })
+         if constexpr ((SELF::CanBeDisowned or (STYLE & OnCreateAndDestroy) == 0)
+         and requires { intent->template GetAllocation<D>(); })
             ThisCom::SetAllocationInner(intent->template GetAllocation<D>());
          else
             ThisCom::SetAllocationInner(nullptr);

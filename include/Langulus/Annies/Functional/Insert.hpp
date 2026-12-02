@@ -1056,6 +1056,13 @@ namespace Langulus::Annies::Component
          );
 
          using DT = typename C::DeepType;
+         // LOCAL (not upstream): `self` is rebuilt in place from a fresh
+         // container below, which dropped members outside the components,
+         // e.g. a Recipe's target ("nodata" after `recipe << otherType`).
+         [[maybe_unused]] const auto keepTarget = [&] {
+            if constexpr (requires { self.GetTarget(); }) return self.GetTarget();
+            else return 0;
+         }();
          C deepened;
          deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
          deepened.Insert(DT {Langulus::Piecewise, LglsFwd(a1)});
@@ -1065,6 +1072,8 @@ namespace Langulus::Annies::Component
                                           DT {Langulus::Piecewise, LglsFwd(a1)},
                                           DT {Langulus::Piecewise, LglsFwd(an)}...};*/
          new (&self) C {Langulus::Absorb, Abandon{deepened}};
+         if constexpr (requires { self.SetTarget(keepTarget); })
+            self.SetTarget(keepTarget);
          if_available(self.SetHashInner(0));
          return 2 + sizeof...(an);
       }

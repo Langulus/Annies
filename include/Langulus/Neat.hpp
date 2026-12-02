@@ -553,7 +553,12 @@ namespace Langulus::Annies
                return;
             }
 
-            this->GetMessInner()[meta] << Many {Langulus::Absorb, LglsFwd(data)};
+            // LOCAL (not upstream): string literals become disowned Text views,
+            // which a deep container refuses to keep - take ownership first.
+            Many absorbed {Langulus::Absorb, LglsFwd(data)};
+            if (absorbed.IsDisowned())
+               absorbed.TakeOwnership();
+            this->GetMessInner()[meta] << Abandon(absorbed);
          }
          else {
             // Push any other raw data/map                              
