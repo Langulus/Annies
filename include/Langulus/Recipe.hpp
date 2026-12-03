@@ -84,10 +84,11 @@ namespace Langulus::Annies
       }
    
    #if LANGULUS_FEATURE(MANAGED_REFLECTION)
-      /// Same as above, but chooses target type from reflected token         
+      /// Same as above, but chooses target type from reflected token or
+      /// unambiguous namespace-qualified suffix
       static Recipe Of(Token type, auto&&...arguments) {
          Recipe result {LglsFwd(arguments)...};
-         result.SetTarget(RTTI::Registry::GetMetaDataByToken(type));
+         result.SetTarget(RTTI::Registry::ResolveMetaDataToken(type));
          return Abandon(result);
       }
    #endif
