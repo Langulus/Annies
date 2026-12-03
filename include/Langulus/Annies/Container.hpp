@@ -1398,6 +1398,18 @@ namespace Langulus::Annies::Component
             else if_constexpr_type_erased(C) {
                auto type = self.template GetType<SID>();
                auto requested = MetaDataOf<AS>();
+               if constexpr (::std::is_class_v<Decay<AS>> and IndirectsOf<AS> <= 1
+               and not CT::CustomPointer<AS>) {
+                  if (not type.Is(requested) and self.GetCount()) {
+                     auto base = self.template GetDense<SID>().GetBase(requested.GetOrigin());
+                     LglsAssert(base, "Type mismatch", ": ", type, " has no base ", requested);
+                     if constexpr (CT::Dense<AS>) {
+                        LglsAssert(base.data, "Dereferencing null base pointer");
+                        return *static_cast<LglsMutIf(C, AS*)>(base.data);
+                     }
+                     else return static_cast<LglsMutIf(C, Deptr<AS>*)>(base.data);
+                  }
+               }
                LglsAssert(type.Is(requested), 
                   "Type mismatch", ": ", type, " not akin to ", requested);
 

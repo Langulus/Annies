@@ -871,7 +871,7 @@ namespace Langulus::Annies::Component
       }
 
       DecideHandle<C> result;
-      self.template Apply<false>([&](auto&& test) -> bool {
+      auto check = [&](auto&& test) -> bool {
          if constexpr (LglsSupported(test)) {
             if constexpr (CT::Handle<T>) {
                if constexpr (CT::TypeErased<C> or CT::TypeErased<T>) {
@@ -901,7 +901,14 @@ namespace Langulus::Annies::Component
          }
          else return false;
          return true;
-      }, cookie);
+      };
+      if constexpr (REVERSE) {
+         for (auto i = self.GetCount(); i > cookie; --i) {
+            if (not check(self.GetHandle() + (i - cookie - 1)))
+               break;
+         }
+      }
+      else self.template Apply<false>(check, cookie);
 
       //TODO allow hash table to warp back to the beginning
       return result;

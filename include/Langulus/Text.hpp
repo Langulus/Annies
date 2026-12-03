@@ -7,6 +7,7 @@
 ///                                                                           
 #pragma once
 #include <Langulus/CT/Text.hpp>
+#include <Langulus/CT/Files.hpp>
 #include <Langulus/CT/Number.hpp>
 #include <Langulus/CT/Convertible.hpp>
 #include <Langulus/CT/Serializer.hpp>
@@ -632,6 +633,11 @@ namespace Langulus::Annies
    };
    
    static_assert(CT::NotVoid<CT::ReflectedAs<Text>>);
+}
+
+namespace Langulus::CTTI
+{
+   template<> struct Files<Annies::Text> : Yes<"txt"> {};
 }
 
 namespace Langulus

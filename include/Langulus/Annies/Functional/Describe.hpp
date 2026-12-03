@@ -266,7 +266,11 @@ namespace Langulus::Annies::Component
             return Loop::Continue;
          }
 
-         if constexpr (CT::Deep<D>) {
+         if constexpr (CT::Tag<D>) {
+            value.AssignAbsorb(tag);
+            satisfied = true;
+         }
+         else if constexpr (CT::Deep<D>) {
             value = tag.GetData();
             satisfied = true;
          }

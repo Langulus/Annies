@@ -821,7 +821,7 @@ namespace Langulus::Annies
          }
          else {
             // We are interested in all data of the given type          
-            auto found = self.GetMessInner().Find(MetaDataOf<A>());
+            auto found = self.GetMessInner().Find(MetaDataOf<Decvq<Deref<A>>>());
             if (not found)
                return Loop::NextLoop;
 

@@ -131,7 +131,19 @@ namespace Langulus::Annies::Component
          return ForEachAnd(providers, [&self,&other]<class C> noexcept {
             static_assert(CT::Deep<decltype(self.C::GetRaw())>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->CompareEqual(*other.C::GetRaw());
+            const auto& lhs = *self.C::GetRaw();
+            const auto& rhs = *other.C::GetRaw();
+            if constexpr (CT::Map<decltype(lhs)>) {
+               if (lhs.GetCount() != rhs.GetCount())
+                  return false;
+               for (auto pair : lhs) {
+                  const auto match = rhs.Find(pair.GetKey());
+                  if (not match or not (pair.GetVal() == match.GetVal()))
+                     return false;
+               }
+               return true;
+            }
+            else return lhs.CompareEqual(rhs);
          });
       }
 

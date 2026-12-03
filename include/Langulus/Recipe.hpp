@@ -7,6 +7,7 @@
 ///                                                                           
 #pragma once
 #include "Many.hpp"
+#include "Text.hpp"
 #include "Annies/Components/Multiprovider.hpp"
 #include "Annies/Components/Stack.hpp"
 #include "Annies/Components/Charged-Stack.hpp"
@@ -162,7 +163,14 @@ namespace Langulus::Annies
          }
          else {
             this->ConstructDefault();
-            this->Insert(LglsFwd(a1), LglsFwd(an)...);
+            // A literal in a descriptor is one text argument, not N characters.
+            auto argument = []<class A>(A&& value) -> decltype(auto) {
+               if constexpr (CT::TextLiteral<A>)
+                  return Text {LglsFwd(value)};
+               else
+                  return LglsFwd(value);
+            };
+            this->Insert(argument(LglsFwd(a1)), argument(LglsFwd(an))...);
          }
       }
       

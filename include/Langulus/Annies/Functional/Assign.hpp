@@ -491,7 +491,9 @@ namespace Langulus::Annies::Component
          if constexpr (CT::Sparse<T>) {
             ::std::swap(lhs_item, rhs_item);
 
-            if constexpr (requires {
+            if constexpr (::std::is_function_v<Deptr<T>>)
+               return; // Function pointers have no allocation entries.
+            else if constexpr (requires {
                self.template GetEntriesInner<SID>();
                 rhs.template GetEntriesInner<SID>();
             }) {

@@ -198,6 +198,14 @@ namespace Langulus::Annies
       using S = IntentOf(item);
       using T = Deint<S>;
 
+      // Moving a container does not grant exclusive access to shared or
+      // borrowed elements. Refer to them instead of moving through aliases.
+      if constexpr ((CT::Moved<S> or CT::Abandoned<S>) and CT::Deep<T>
+      and requires { DeintCast(item).GetUses(); }) {
+         if (DeintCast(item).GetUses() != 1 or DeintCast(item).IsDisowned())
+            return UnfoldInsert(Refer(DeintCast(item)));
+      }
+
       if constexpr (CT::Array<T>) {
          if constexpr (CT::Text<T>) {
             // Implicitly convert string literals to Text containers    
