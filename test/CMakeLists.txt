@@ -45,6 +45,7 @@ add_langulus_test(LangulusAnniesTest-Hive
           	   #hive/TestHive-EmptyPreallocated.cpp #needs work
                hive/TestHive-Absorb.cpp
                hive/TestHive-Piecewise.cpp
+               hive/TestHive-Reallocation.cpp
                #hive/TestHive-Convert.cpp #needs work
                #hive/TestHive-CornerCases.cpp #needs work
 

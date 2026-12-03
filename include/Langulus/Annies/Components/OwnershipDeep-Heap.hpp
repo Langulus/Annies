@@ -128,16 +128,23 @@ namespace Langulus::Annies::Component
       ///   @attention works in one dimension at a time!                      
       template<Cid SID = ID, CT::Container C> requires Relevant<SID>
       constexpr void ConstructHeapRequestPerDimension(this C& self) noexcept {
+         const auto reserved = [&] {
+            if constexpr (requires { self.GetReservedInner(); })
+               return self.GetReservedInner();
+            else
+               return self.GetReserved();
+         }();
+
          auto count = 0;
          if constexpr (CT::TypeErased<C>) {
             const auto T = self.template GetType<SID>();
             if (T.IsSparse())
-               count += self.GetReserved() * T.GetIndirections();
+               count += reserved * T.GetIndirections();
          }
          else {
             using T = TypeOf<C, SID>;
             if constexpr (CT::Sparse<T>)
-               count += self.GetReserved() * IndirectsOf<T>;
+               count += reserved * IndirectsOf<T>;
          }
 
          memset(ThisCom::template GetEntriesInner<SID>(), 0, count * sizeof(AllocationPtr));

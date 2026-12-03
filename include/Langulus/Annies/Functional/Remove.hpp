@@ -7,6 +7,7 @@
 ///                                                                           
 #pragma once
 #include <Langulus/Annies/Components/Removal.hpp>
+#include <cstdint>
 
 #define TEMPLATE template<Cid ID, Cid...SHARED>
 #define LGLSCOM  Removal<ID, SHARED...>
@@ -90,7 +91,7 @@ namespace Langulus::Annies::Component
          // No need to branch-out                                    
          value.ForceMutable().Free();
          A gap_filler = value;
-         while (gap_filler.GetRaw() != self.GetRawEnd()) {
+         while ((gap_filler + 1).GetRaw() != self.GetRawEnd()) {
             A next = gap_filler + 1;
             gap_filler.EmplaceWithIntent(Abandon {next}); //TODO multdimensional? batch optimize for PODs?
             gap_filler = next;
@@ -434,7 +435,8 @@ namespace Langulus::Annies::Component
       // Shift backwards, until a zero or 1 is reached.              
       // That way we move every entry that is far from its bucket    
       // closer to it.                                               
-      while (*psl > 1) {
+      const auto tableEnd = self.template GetHashTableEnd<ID>(); //TODO what if different tables per dimension?
+      while (psl != tableEnd and *psl > 1) {
          psl[-1] = (*psl) - 1;
 
          auto prev_h = h - 1;
@@ -449,7 +451,6 @@ namespace Langulus::Annies::Component
       }
 
       // Be aware, that iterator might loop around                   
-      const auto tableEnd = self.template GetHashTableEnd<ID>(); //TODO what if different tables per dimension?
       if (psl == tableEnd and *tableBeg > 1) {
          const auto last = self.GetReserved() - 1;
          psl = tableBeg;
@@ -481,15 +482,47 @@ namespace Langulus::Annies::Component
    ///   @param h the handle to erase                                      
    TEMPLATE template<CT::ContainsMany C> requires CT::IndexedCoverage<C>
    void LGLSCOM::EraseFromTable(this C& self, CT::Handle auto const& h) assumptious {
-      size_t slot = h - self.GetHandle();
-      LglsAssumeDev(self.IsSlotOccupied(slot),
-         "Removing an invalid key");
-      LglsAssumeDev(self.GetUses() == 1,
-         "Must branch-out before calling this method");
+      if constexpr (CT::HasImmovableHeap<C>) {
+         using Address = ::std::uintptr_t;
+         const auto target = reinterpret_cast<Address>(h.template GetRawAs<uint8_t, ID>());
+         auto* page = &self;
+         while (page) {
+            const auto begin = reinterpret_cast<Address>(page->template GetRawAs<uint8_t, ID>());
+            const auto stride = page->template GetStride<ID>();
+            const auto end = begin + page->GetReservedInner() * stride;
+            if (target >= begin and target < end) {
+               const auto offset = target - begin;
+               LglsAssumeDev(offset % stride == 0,
+                  "Handle points between hive slots");
+               const auto slot = offset / stride;
+               LglsAssumeDev(page->IsSlotOccupied(slot),
+                  "Removing an invalid key");
+               LglsAssumeDev(page->GetUses() == 1,
+                  "Must branch-out before calling this method");
 
-      h.template Free<false>();
-      self.DisableSlot(slot);
-      --self.GetCountInner();
+               h.template Free<false>();
+               page->DisableSlot(slot);
+               --page->GetCountInner();
+               return;
+            }
+
+            auto* links = page->GetPages();
+            page = links ? static_cast<C*>(links->next) : nullptr;
+         }
+
+         LglsError("Handle doesn't belong to any hive page");
+      }
+      else {
+         size_t slot = h - self.GetHandle();
+         LglsAssumeDev(self.IsSlotOccupied(slot),
+            "Removing an invalid key");
+         LglsAssumeDev(self.GetUses() == 1,
+            "Must branch-out before calling this method");
+
+         h.template Free<false>();
+         self.DisableSlot(slot);
+         --self.GetCountInner();
+      }
    }
 }
 

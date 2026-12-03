@@ -14,6 +14,7 @@
 #include <Langulus/HashOf.hpp>
 #include <Langulus/CT/Bool.hpp>
 #include <Langulus/CT/Deep.hpp>
+#include <Langulus/CT/NullTerminated.hpp>
 #include <concepts>
 #include <memory>
 
@@ -795,10 +796,16 @@ namespace Langulus::Annies::Component
 
          using R = typename PICK::HeapRequest;
          if constexpr (IsFooterRequest<R>) {
+            const auto reserved = [&] {
+               if constexpr (requires { self.GetReservedInner(); })
+                  return self.GetReservedInner();
+               else
+                  return self.GetReserved();
+            }();
+
             // Access footer heap                                       
             if constexpr (R::AllocatedPerDimension) {
                // Local footer, positioned after each dimension data    
-               size_t const reserved = self.GetReserved();
                size_t const indirects = self.template GetIndirections<SID>();
                size_t const stride = self.template GetStride<SID>();
                size_t const offset = GetHeapFooterOffset<PICK, SID>(reserved, indirects);
@@ -810,7 +817,6 @@ namespace Langulus::Annies::Component
                // Global footer, positioned after the last dimension    
                using PROVIDER = typename decltype(FindProvider<SID>())::First;
                constexpr Cid LAST_ID = PROVIDER::Id::Last;
-               size_t const reserved = self.GetReserved();
                size_t const indirects = self.template GetIndirections<LAST_ID>();
                size_t const stride = self.template GetStride<LAST_ID>();
                size_t const offset_local = DefineHeapFooter<LAST_ID>(reserved, indirects);
@@ -1138,6 +1144,80 @@ namespace Langulus::Annies::Component
             lambda(self);
          else if constexpr (CT::ContainsOne<C>)
             lambda(self.GetHandle());
+         else if constexpr (CT::HasImmovableHeap<C>) {
+            auto* links = self.GetPages();
+            LglsAssumeDev(links, "Missing immovable page links");
+            if (links->next) {
+               LglsAssumeDev(cookie < self.GetReserved(), "Limp cookie (immovable)");
+
+               auto* page = &self;
+               while (page) {
+                  auto reserved = page->GetReservedInner();
+                  if constexpr (CT::NullTerminated<C>) {
+                     if (reserved)
+                        --reserved;
+                  }
+
+                  if (cookie < reserved) {
+                     auto const beg = page->GetHandle();
+                     auto item = beg + cookie;
+                     auto const end = item + (reserved - cookie);
+
+                     while (item != end) {
+                        if (page->IsSlotOccupied(item - beg)) {
+                           if constexpr (CT::Bool<decltype(lambda(item))>) {
+                              if (not lambda(item))
+                                 return;
+                           }
+                           else lambda(item);
+                        }
+                        else if constexpr (not SKIP_EMPTY) {
+                           if constexpr (CT::Bool<decltype(lambda(No{}))>) {
+                              if (not lambda(No{}))
+                                 return;
+                           }
+                           else lambda(No{});
+                        }
+
+                        ++item;
+                     }
+                     cookie = 0;
+                  }
+                  else cookie -= reserved;
+
+                  links = page->GetPages();
+                  page = static_cast<C*>(links->next);
+               }
+               return;
+            }
+            LglsAssumeDev(cookie < self.GetReserved(), "Limp cookie (nonlinear)");
+            auto* raw = self.template GetRaw<>();
+            [[maybe_unused]] size_t scanned = 0;
+            [[maybe_unused]] size_t const scannedMax = self.GetCount();
+            for (size_t slot = cookie; slot < self.GetReserved(); ++slot) {
+               if (self.IsSlotOccupied(slot)) {
+                  auto item = self.GetHandleFromPointer(raw + slot);
+                  if constexpr (CT::Bool<decltype(lambda(item))>) {
+                     if (not lambda(item))
+                        return;
+                  }
+                  else lambda(item);
+
+                  if constexpr (SKIP_EMPTY) {
+                     ++scanned;
+                     if (scanned == scannedMax)
+                        return;
+                  }
+               }
+               else if constexpr (not SKIP_EMPTY) {
+                  if constexpr (CT::Bool<decltype(lambda(No{}))>) {
+                     if (not lambda(No{}))
+                        return;
+                  }
+                  else lambda(No{});
+               }
+            }
+         }
          else {
             auto item = self.GetHandle() + cookie;
 

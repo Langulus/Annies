@@ -829,7 +829,7 @@ TEST_CASE_TEMPLATE("Test empty hive", TestType
             (void) it;
             ++counter;
 
-            static_assert(Same<typename IterateDefault<false, T>::Iterator, decltype(it)>);
+            static_assert(Same<decltype(pack.begin()), Deint<decltype(it)>>);
          }
 
          REQUIRE(counter == 0);

@@ -92,9 +92,13 @@ namespace Langulus::Annies::Component
          static_assert(C::InitialSize and C::GrowthFactor);
          size_t total = C::InitialSize;
          size_t growth = C::InitialSize;
+         size_t previousTotal = 0;
          Page* last_page = self.GetPages();
+         C* last_container = &self;
          while (last_page->next and elements > total) {
-            last_page = static_cast<C*>(last_page->next)->GetPages();
+            previousTotal = total;
+            last_container = static_cast<C*>(last_page->next);
+            last_page = last_container->GetPages();
             growth *= C::GrowthFactor;
             total += growth;
          }
@@ -109,7 +113,9 @@ namespace Langulus::Annies::Component
          auto new_allocation = Allocator::Allocate(MetaDataOf<Decay<C>>(), pot_t(Roof2(sizeof(C))));
          last_page->next = new_allocation->GetBlockStart();
          new (last_page->next) C {};
-         static_cast<C*>(last_page->next)->AllocateFresh(elements);
+         auto* new_page = static_cast<C*>(last_page->next);
+         new_page->AllocateFresh(total - previousTotal);
+         new_page->GetPages()->prev = last_container;
       }
 
       /// MARK: AllocateLess                                                  

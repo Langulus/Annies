@@ -57,6 +57,7 @@ namespace Langulus::Annies::Component
       LglsComHeapImmovable(friend);
       LglsComRemoval(friend);
       LglsComEmplacement(friend);
+      LglsComOwnershipDeepHeap(friend);
 
       /// Get reserved (inner)                                                
       constexpr auto& GetReservedInner(this auto&& self) noexcept {

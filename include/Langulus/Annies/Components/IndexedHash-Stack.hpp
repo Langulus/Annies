@@ -53,7 +53,7 @@ namespace Langulus::Annies::Component
       /// Get the end of the hash table                                       
       template<Cid SID = ID> requires Relevant<SID>
       constexpr auto GetHashTableEnd(this auto const& self) noexcept -> TableType const* {
-         return ThisCom::GetHashTableInner() + self.GetReserved();
+         return ThisCom::GetHashTableInner() + self.GetReservedInner();
       }
 
    protected:
@@ -80,7 +80,7 @@ namespace Langulus::Annies::Component
       constexpr void ResetTable(this auto& self) noexcept {
          memset(
             ThisCom::GetHashTableInner(), 0,
-            self.GetReserved() * sizeof(TableType)
+            self.GetReservedInner() * sizeof(TableType)
          );
       }
 

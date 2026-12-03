@@ -41,7 +41,7 @@ namespace Langulus::Annies::Component
       constexpr bool IsSlotOccupied(this auto const& self, size_t slot) noexcept {
          if (ThisCom::GetCoverageTableInner()) {
             size_t const idx = slot / BitsPerCell;
-            size_t const bit = size_t {1} << (slot - idx);
+            size_t const bit = size_t {1} << (slot % BitsPerCell);
             return (ThisCom::GetCoverageTableInner()[idx] & bit) != 0;
          }
          return false;
@@ -83,9 +83,10 @@ namespace Langulus::Annies::Component
       /// This method is called to erase the coverage table                   
       template<Cid SID = ID, class C> requires Relevant<SID>
       constexpr void ResetTable(this C& self) noexcept {
+         const auto tableSize = (self.GetReservedInner() + BitsPerCell - 1) / BitsPerCell;
          memset(
             ThisCom::GetCoverageTableInner(), 0,
-            self.GetReservedInner() * sizeof(TableType)
+            tableSize * sizeof(TableType)
          );
 
          if constexpr (CT::HasImmovableHeap<C>) {
@@ -105,7 +106,7 @@ namespace Langulus::Annies::Component
       constexpr void EnableSlot(this auto& self, size_t slot) assumptious {
          LglsAssumeDev(ThisCom::GetCoverageTableInner());
          size_t const idx = slot / BitsPerCell;
-         size_t const bit = size_t {1} << (slot - idx);
+         size_t const bit = size_t {1} << (slot % BitsPerCell);
          ThisCom::GetCoverageTableInner()[idx] |= bit;
       }
 
@@ -114,7 +115,7 @@ namespace Langulus::Annies::Component
       constexpr void DisableSlot(this auto& self, size_t slot) assumptious {
          LglsAssumeDev(ThisCom::GetCoverageTableInner());
          size_t const idx = slot / BitsPerCell;
-         size_t const bit = size_t {1} << (slot - idx);
+         size_t const bit = size_t {1} << (slot % BitsPerCell);
          ThisCom::GetCoverageTableInner()[idx] &= ~bit;
       }
 
@@ -166,10 +167,10 @@ namespace Langulus::Annies::Component
       ///   @return absolute offset into the table                            
       template<CT::Container C>
       constexpr size_t BrowseTable(this C const& self, size_t index) assumptious {//TODO optimize with cookie
-         LglsAssumeDev(self.GetReserved(), "Invalid reserve");
+         LglsAssumeDev(self.GetReservedInner(), "Invalid reserve");
          LglsAssumeDev(self.GetCoverageTableInner(), "Invalid coverage table");
 
-         const auto reserved = self.GetReserved() / BitsPerCell;
+         const auto reserved = (self.GetReservedInner() + BitsPerCell - 1) / BitsPerCell;
          auto const tableBeg = self.GetCoverageTableInner();
          auto const tableEnd = tableBeg + reserved;
          auto table = tableBeg;
@@ -342,16 +343,12 @@ namespace Langulus::Annies::Component
          if (self.GetCountInner() == 0)
             return {};
 
+         const size_t reserved = self.GetReservedInner();
          auto h = self.GetHandle();
-         auto const beg = h;
-         auto const end = h + self.GetReservedInner();
-         
-         while (h != end) {
+         for (size_t slot = 0; slot < reserved; ++slot, ++h) {
             // Skip empty slots                                         
-            if (not self.IsSlotOccupied(h - beg)) {
-               ++h;
+            if (not self.IsSlotOccupied(slot))
                continue;
-            }
 
             // Test value                                               
             if constexpr (CT::Handle<H>) {
@@ -374,8 +371,6 @@ namespace Langulus::Annies::Component
                      return h;
                }
             }
-            
-            ++h;
          }
 
          // If reached, then item wasn't found                          
@@ -435,7 +430,26 @@ namespace Langulus::Annies::Component
             }
 
             // Implant value                                            
-            h.EmplaceConstruct(LglsFwd(arguments)...);
+            try {
+               h.EmplaceConstruct(LglsFwd(arguments)...);
+            }
+            catch (...) {
+               if (not self.GetCountInner()) {
+                  if_available(h.ResetAllEntries());
+                  const auto raw = h.template GetRaw<SID>();
+                  const auto elementAllocation = raw
+                     ? Allocator::Find(raw)
+                     : nullptr;
+                  const auto pageAllocation = self.template GetAllocation<SID>();
+                  if (elementAllocation and elementAllocation != pageAllocation)
+                     Allocator::Deallocate(DecvqAllCast(elementAllocation));
+                  if (pageAllocation)
+                     Allocator::Deallocate(DecvqAllCast(pageAllocation));
+                  self.ResetAllAllocations();
+               }
+               throw;
+            }
+
             self.GetCountInner() += 1;
             self.EnableSlot(slot);
             return h;

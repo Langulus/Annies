@@ -81,6 +81,16 @@ namespace Langulus::Annies::Component
       auto Emplace(this C& self, A&&...arguments)
       -> DecideHandle<C> requires (Relevant<SID> and CT::HeapAllocated<C>) {
          auto a = self.template GetAllocation<SID>();
+         const auto originalAllocation = a;
+         auto rollbackFreshAllocation = [&] {
+            if (const auto allocation = self.template GetAllocation<SID>();
+                allocation and allocation != originalAllocation)
+               Allocator::Deallocate(DecvqAllCast(allocation));
+            self.ResetAllAllocations();
+            self.ResetState();
+            if_available(self.SetHashInner(1));
+         };
+
          if (not a) {
             // No ownership, just fresh-allocate                        
             try {
@@ -90,10 +100,7 @@ namespace Langulus::Annies::Component
                   ThisCom::template EmplaceDefault<SID, AllocationStrategy::FreshAllocate, E>();
             }
             catch (...) {
-               // Reset heap count in case 'self' was disowned          
-               if_available(self.SetReservedInner(0));
-               if_available(self.template SetHashTableInner<SID>(nullptr));
-               self.ResetCount();
+               rollbackFreshAllocation();
                throw;
             }
          }
@@ -111,7 +118,7 @@ namespace Langulus::Annies::Component
                      ThisCom::template EmplaceDefault<SID, AllocationStrategy::FreshAllocate, E>();
                }
                catch (...) {
-                  self.ResetAllAllocations();
+                  rollbackFreshAllocation();
                   throw;
                }
             }
@@ -138,7 +145,7 @@ namespace Langulus::Annies::Component
                      ThisCom::template EmplaceDefault<SID, AllocationStrategy::FreshAllocate, E>();
                }
                catch (...) {
-                  self.ResetAllAllocations();
+                  rollbackFreshAllocation();
                   throw;
                }
             }

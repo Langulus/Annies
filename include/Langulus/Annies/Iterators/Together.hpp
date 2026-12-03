@@ -58,6 +58,14 @@ namespace Langulus
          }
 
          template<size_t I>
+         constexpr auto End() const noexcept {
+            if constexpr (REVERSE)
+               return Range<I>()->rend();
+            else
+               return Range<I>()->end();
+         }
+
+         template<size_t I>
          constexpr auto* Get() const noexcept {
             decltype(auto) it = *::std::get<I>(mIt);
             if constexpr (CT::Handle<decltype(it)>)
@@ -93,7 +101,7 @@ namespace Langulus
             return LglsSequence(Size, {
                LglsAssumeUser(((Range<I>() == rhs.template Range<I>()) and ...),
                   "Iterators are for different containers");
-               return ((Get<I>() == rhs.template Get<I>()) and ...);
+               return ((::std::get<I>(mIt) == ::std::get<I>(rhs.mIt)) and ...);
             });
          }
 
@@ -131,7 +139,7 @@ namespace Langulus
 
          explicit constexpr operator bool() const noexcept {
             return LglsSequence(Size, {
-               return ((Get<I>() != Range<I>().end()) and ...);
+               return ((::std::get<I>(mIt) != End<I>()) and ...);
             });
          }
 
@@ -269,13 +277,19 @@ namespace Langulus
 
       auto begin() -> Iterator {
          return ::std::apply([&](auto&...i) {
-            return Iterator{Hs{i.begin()...}, ranges};
+            if constexpr (REVERSE)
+               return Iterator{Hs{i.rbegin()...}, ranges};
+            else
+               return Iterator{Hs{i.begin()...}, ranges};
          }, ranges);
       }
 
       auto end() -> Iterator {
          return ::std::apply([&](auto&...i) {
-            return Iterator{Hs{i.end()...}, ranges};
+            if constexpr (REVERSE)
+               return Iterator{Hs{i.rend()...}, ranges};
+            else
+               return Iterator{Hs{i.end()...}, ranges};
          }, ranges);
       }
    };

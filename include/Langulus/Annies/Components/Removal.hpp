@@ -117,7 +117,7 @@ namespace Langulus::Annies::Component
             // No need to branch-out                                    
             value.ForceMutable().Free();
             A gap_filler = value;
-            while (gap_filler.GetRaw() != self.GetRawEnd()) {
+            while ((gap_filler + 1).GetRaw() != self.GetRawEnd()) {
                A next = gap_filler + 1;
                gap_filler.EmplaceWithIntent(Abandon {next}); //TODO multdimensional? batch optimize for PODs?
                gap_filler = next;

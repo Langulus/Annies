@@ -9,6 +9,7 @@
 #include "Many.hpp"
 #include "Annies/Components/IndexedCoverage-Stack.hpp"
 #include "Annies/Components/Heap-Immovable.hpp"
+#include <optional>
 
 
 namespace Langulus::Annies::Inner
@@ -55,6 +56,235 @@ namespace Langulus::Annies
       using CTTI_Hive      = Yup;
       using CTTI_POD       = No; //TODO could be, when we implement SVO
       using Base           = Inner::THiveBase<T>;
+
+      /// Iterator that chains the local iterators of each immovable page.
+      template<bool REVERSE, bool CONST>
+      struct HiveIterator {
+         using CTTI_Iterator = Yup;
+         using Hive = Tif<CONST, THive const, THive>;
+         using Page = Tif<CONST, Base const, Base>;
+         using LocalRange = IterateDefault<REVERSE, Page>;
+         using LocalIterator = typename LocalRange::Iterator;
+         using difference_type = ::std::ptrdiff_t;
+         using iterator_category = ::std::bidirectional_iterator_tag;
+         using value_type = typename LocalIterator::value_type;
+         using reference = typename LocalIterator::reference;
+
+         Hive* mRoot = nullptr;
+         Hive* mPage = nullptr;
+         ::std::optional<LocalIterator> mCurrent;
+         ::std::optional<LocalIterator> mLocalBegin;
+         ::std::optional<LocalIterator> mLocalEnd;
+         bool mIsEnd = true;
+
+         HiveIterator() noexcept = default;
+
+         HiveIterator(Hive* root, bool end) noexcept
+            : mRoot {root} {
+            if (end or not root or root->IsEmpty())
+               return;
+
+            auto page = root;
+            if constexpr (REVERSE) {
+               while (auto next = NextPage(page))
+                  page = next;
+            }
+
+            while (page and not PageCount(*page))
+               page = StepInDirection(page);
+
+            if (page)
+               SetPage(page, false);
+         }
+
+         static size_t PageCount(Hive const& page) noexcept {
+            return static_cast<Base const&>(page).GetCount();
+         }
+
+         static Hive* NextPage(Hive* page) noexcept {
+            if (not page)
+               return nullptr;
+            auto* links = page->template GetPages<>();
+            return links ? static_cast<Hive*>(links->next) : nullptr;
+         }
+
+         static Hive* PreviousPage(Hive* page) noexcept {
+            if (not page)
+               return nullptr;
+            auto* links = page->template GetPages<>();
+            return links ? static_cast<Hive*>(links->prev) : nullptr;
+         }
+
+         static Hive* StepInDirection(Hive* page) noexcept {
+            if constexpr (REVERSE)
+               return PreviousPage(page);
+            else
+               return NextPage(page);
+         }
+
+         static Hive* StepOppositeDirection(Hive* page) noexcept {
+            if constexpr (REVERSE)
+               return NextPage(page);
+            else
+               return PreviousPage(page);
+         }
+
+         void SetPage(Hive* page, bool atLocalEnd) {
+            mPage = page;
+            Page& pageView = static_cast<Page&>(*page);
+            LocalRange range {pageView};
+            mCurrent.emplace(atLocalEnd ? range.end() : range.begin());
+            mLocalBegin.emplace(range.begin());
+            mLocalEnd.emplace(range.end());
+            mIsEnd = false;
+         }
+
+         void SetEnd() noexcept {
+            mPage = nullptr;
+            mCurrent.reset();
+            mLocalBegin.reset();
+            mLocalEnd.reset();
+            mIsEnd = true;
+         }
+
+         void MoveToNextPage() {
+            auto page = StepInDirection(mPage);
+            while (page and not PageCount(*page))
+               page = StepInDirection(page);
+
+            if (page)
+               SetPage(page, false);
+            else
+               SetEnd();
+         }
+
+         decltype(auto) operator * () const noexcept {
+            return **mCurrent;
+         }
+
+         decltype(auto) operator -> () const noexcept {
+            return mCurrent->operator->();
+         }
+
+         HiveIterator& operator ++ () {
+            LglsAssumeDev(not mIsEnd, "Can't increment an invalid iterator");
+            ++*mCurrent;
+            if (*mCurrent == *mLocalEnd)
+               MoveToNextPage();
+            return *this;
+         }
+
+         HiveIterator operator ++ (int) {
+            auto previous = *this;
+            ++*this;
+            return previous;
+         }
+
+         HiveIterator& operator -- () {
+            if (mIsEnd) {
+               auto page = mRoot;
+               if constexpr (not REVERSE) {
+                  while (auto next = NextPage(page))
+                     page = next;
+               }
+
+               while (page and not PageCount(*page))
+                  page = StepOppositeDirection(page);
+
+               LglsAssumeDev(page, "Can't decrement an empty hive iterator");
+               SetPage(page, true);
+               *mCurrent = (*mCurrent)--;
+               return *this;
+            }
+
+            if (*mCurrent == *mLocalBegin) {
+               auto page = StepOppositeDirection(mPage);
+               while (page and not PageCount(*page))
+                  page = StepOppositeDirection(page);
+
+               LglsAssumeDev(page, "Can't decrement before the first hive element");
+               SetPage(page, true);
+            }
+
+            *mCurrent = (*mCurrent)--;
+            return *this;
+         }
+
+         HiveIterator operator -- (int) {
+            auto previous = *this;
+            --*this;
+            return previous;
+         }
+
+         bool operator == (HiveIterator const& other) const {
+            if (mRoot != other.mRoot)
+               return false;
+            if (mIsEnd or other.mIsEnd)
+               return mIsEnd == other.mIsEnd;
+            return mPage == other.mPage and *mCurrent == *other.mCurrent;
+         }
+      };
+
+      /// The count and reserve include all linked pages.
+      constexpr size_t GetCount() const noexcept {
+         size_t count = static_cast<Base const&>(*this).GetCount();
+         if (not static_cast<Base const&>(*this).GetReserved())
+            return count;
+
+         auto* links = this->template GetPages<>();
+         while (links and links->next) {
+            auto const* page = static_cast<THive const*>(links->next);
+            count += static_cast<Base const&>(*page).GetCount();
+            links = page->template GetPages<>();
+         }
+         return count;
+      }
+
+      constexpr size_t GetReserved() const noexcept {
+         size_t reserved = static_cast<Base const&>(*this).GetReserved();
+         if (not reserved)
+            return reserved;
+
+         auto* links = this->template GetPages<>();
+         while (links and links->next) {
+            auto const* page = static_cast<THive const*>(links->next);
+            reserved += static_cast<Base const&>(*page).GetReserved();
+            links = page->template GetPages<>();
+         }
+         return reserved;
+      }
+
+      constexpr bool IsEmpty() const noexcept {
+         return GetCount() == 0;
+      }
+
+      explicit constexpr operator bool() const noexcept {
+         return not IsEmpty();
+      }
+
+      template<CT::Container C>
+      constexpr auto begin(this C&& self) noexcept {
+         constexpr bool IsConst = not CT::Mutable<C>;
+         return HiveIterator<false, IsConst> {&self, false};
+      }
+
+      template<CT::Container C>
+      constexpr auto end(this C&& self) noexcept {
+         constexpr bool IsConst = not CT::Mutable<C>;
+         return HiveIterator<false, IsConst> {&self, true};
+      }
+
+      template<CT::Container C>
+      constexpr auto rbegin(this C&& self) noexcept {
+         constexpr bool IsConst = not CT::Mutable<C>;
+         return HiveIterator<true, IsConst> {&self, false};
+      }
+
+      template<CT::Container C>
+      constexpr auto rend(this C&& self) noexcept {
+         constexpr bool IsConst = not CT::Mutable<C>;
+         return HiveIterator<true, IsConst> {&self, true};
+      }
 
       constexpr THive() noexcept {
          this->ConstructDefault();
