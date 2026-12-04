@@ -1000,6 +1000,16 @@ namespace Langulus::Annies::Component
             if constexpr (CT::VerbErased<I>)
                from.SetVerbInner({}); //TODO for all dimensions?
          }
+         else if constexpr (CT::Abandoned<I> and CT::HasImmovableHeap<IT>
+         and CT::OwnedStrong<I> and not IT::CanBeDisowned) {
+            from.SetCountInner(0);
+            from.SetReservedInner(0);
+            from.SetHeapInner(nullptr);
+         }
+
+         if constexpr (CT::HasImmovableHeap<SELF> and CT::HasImmovableHeap<IT>
+         and (CT::Moved<I> or CT::Abandoned<I>))
+            self.ReparentLinkedPages();
       }
 
       /// MARK: SliceFrom                                                     
@@ -1033,6 +1043,9 @@ namespace Langulus::Annies::Component
             if (self.IsDisowned())
                return;
 
+            if constexpr (CT::HasImmovableHeap<SELF>)
+               self.ReleaseLinkedPages();
+
             // Notice it executes in reverse                            
             ForEach(Reverse(ComponentList{}), [&]<class C> {
                if_available_gcc(C::template Destroy<SELF>)();
@@ -1049,6 +1062,9 @@ namespace Langulus::Annies::Component
          if not consteval {
             if (self.IsDisowned())
                return;
+
+            if constexpr (DEALLOCATE and CT::HasImmovableHeap<SELF>)
+               self.ReleaseLinkedPages();
 
             // Notice it executes in reverse                            
             ForEach(Reverse(ComponentList{}), [&]<class C> {

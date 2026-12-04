@@ -357,6 +357,14 @@ namespace Langulus::Annies::Component
          self.template Free<false>();
          if_available(self.ResetTable());
          self.ResetCount();
+         if constexpr (CT::HasImmovableHeap<C>) {
+            auto* links = self.GetPages();
+            while (links->next) {
+               auto* page = static_cast<C*>(links->next);
+               page->ResetCount();
+               links = page->GetPages();
+            }
+         }
       }
       else {
          // If reached, then data is referenced from multiple places.

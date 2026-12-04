@@ -95,8 +95,16 @@ namespace Langulus::Annies::Component
       void ConstructFrom(this SELF& self, I&& intent) {
          decltype(auto) from = LglsFwd(intent.what);
          if (from.IsEmpty()) {
-            ThisCom::SetReservedInner(0);
-            return;
+            if constexpr (CT::HasImmovableHeap<I> and (CT::Moved<I> or CT::Abandoned<I>)) {
+               if (not from.GetAllocation()) {
+                  ThisCom::SetReservedInner(0);
+                  return;
+               }
+            }
+            else {
+               ThisCom::SetReservedInner(0);
+               return;
+            }
          }
 
          if constexpr (not CT::Copied<I> and not CT::Cloned<I> and CT::HeapAllocated<I>) {

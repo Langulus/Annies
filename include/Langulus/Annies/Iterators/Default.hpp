@@ -345,7 +345,7 @@ namespace Langulus
                   while (not CheckTable(next - mRange->GetHandle()));
                }
 
-               return {next, mRange};
+               return {LglsMov(next), mRange};
             }
          }
 

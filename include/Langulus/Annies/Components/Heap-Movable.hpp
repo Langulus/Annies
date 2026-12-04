@@ -89,8 +89,16 @@ namespace Langulus::Annies::Component
          using IT = Decvq<Deref<Deint<I>>>;
          decltype(auto) from = LglsFwd(intent.what);
          if (from.IsEmpty()) {
-            ThisCom::SetHeapInner(nullptr);
-            return;
+            if constexpr (CT::HasImmovableHeap<I> and (CT::Moved<I> or CT::Abandoned<I>)) {
+               if (not from.template GetAllocation<Id::First>()) {
+                  ThisCom::SetHeapInner(nullptr);
+                  return;
+               }
+            }
+            else {
+               ThisCom::SetHeapInner(nullptr);
+               return;
+            }
          }
 
          size_t count = from.GetCount();
@@ -152,7 +160,10 @@ namespace Langulus::Annies::Component
             if_available(self.SetCountInner(count));
 
             // Copy/Clone items                                         
-            if constexpr (CT::TypeErased<C>) {
+            if constexpr (CT::HasImmovableHeap<IT>) {
+               self.template CopyOrCloneAllItemsOneByOne<CT::Cloned<I>>(from);
+            }
+            else if constexpr (CT::TypeErased<C>) {
                if  (self.template GetType<ENTRY0::Id>().IsPOD()
                and (self.template GetType<ENTRYN::Id>().IsPOD() and ...)
                and  self.template GetType<ENTRY0::Id>().IsDense()

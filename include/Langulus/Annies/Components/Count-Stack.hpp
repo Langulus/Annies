@@ -108,8 +108,12 @@ namespace Langulus::Annies::Component
             return;
          }
 
-         if constexpr (not CT::Copied<I> and not CT::Cloned<I> and CT::HeapAllocated<I>)
-            ThisCom::SetCountInner(from.GetCount());
+         if constexpr (not CT::Copied<I> and not CT::Cloned<I> and CT::HeapAllocated<I>) {
+            if constexpr (CT::HasImmovableHeap<I>)
+               ThisCom::SetCountInner(from.GetCountInner());
+            else
+               ThisCom::SetCountInner(from.GetCount());
+         }
       }
 
       /// Reset count (inner)                                                 

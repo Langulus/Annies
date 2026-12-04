@@ -38,6 +38,14 @@ namespace Langulus::Annies
 #endif
 }
 
+TEST_CASE("Abandoned hive remains empty") {
+   THive<int> source {Piecewise, 42};
+   THive<int> target {Absorb, Abandon(source)};
+   REQUIRE(static_cast<THive<int>::Base const&>(source).GetCount() == 0);
+   REQUIRE(source.GetReserved() == 0);
+   REQUIRE(source.IsEmpty());
+   REQUIRE(target.GetCount() == 1);
+}
 
 TEST_CASE_TEMPLATE("Test absorb-constructed hive", TestType
    , Types<THive<Text*>,  ScopedElement<Text*>>

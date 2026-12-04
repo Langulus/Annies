@@ -43,6 +43,7 @@ namespace Langulus::Annies::Component
       struct Page {
          void* prev;
          void* next;
+         Allocation* nextAllocation;
       };
       using HeapRequest  = Page;
 
@@ -110,12 +111,24 @@ namespace Langulus::Annies::Component
          }
 
          // Time to allocate a new page                                 
-         auto new_allocation = Allocator::Allocate(MetaDataOf<Decay<C>>(), pot_t(Roof2(sizeof(C))));
-         last_page->next = new_allocation->GetBlockStart();
-         new (last_page->next) C {};
-         auto* new_page = static_cast<C*>(last_page->next);
-         new_page->AllocateFresh(total - previousTotal);
+         #if LANGULUS_FEATURE(MANAGED_MEMORY)
+            auto new_allocation = Allocator::Allocate(MetaDataOf<Decay<C>>(), pot_t(Roof2(sizeof(C))));
+         #else
+            auto new_allocation = Allocator::Allocate(pot_t(alignof(C)), pot_t(Roof2(sizeof(C))));
+         #endif
+         LglsAssert(new_allocation, "Out of memory");
+         auto* new_page = new (new_allocation->GetBlockStart()) C {};
+         try {
+            new_page->AllocateFresh(total - previousTotal);
+         }
+         catch (...) {
+            new_page->~C();
+            Allocator::Deallocate(new_allocation);
+            throw;
+         }
          new_page->GetPages()->prev = last_container;
+         last_page->next = new_page;
+         last_page->nextAllocation = new_allocation;
       }
 
       /// MARK: AllocateLess                                                  
@@ -224,9 +237,38 @@ namespace Langulus::Annies::Component
          auto pages = ThisCom::GetPages();
          pages->next = nullptr;
          pages->prev = nullptr;
+         pages->nextAllocation = nullptr;
       }
 
    public:
+      template<CT::Container C>
+      void ReleaseLinkedPages(this C& self) {
+         if (not self.template GetAllocation<Id::First>())
+            return;
+
+         auto* links = self.GetPages();
+         while (links->next) {
+            auto* page = static_cast<C*>(links->next);
+            auto* allocation = links->nextAllocation;
+            auto* nextLinks = page->GetPages();
+            links->next = nextLinks->next;
+            links->nextAllocation = nextLinks->nextAllocation;
+            nextLinks->next = nullptr;
+            nextLinks->nextAllocation = nullptr;
+            page->~C();
+            Allocator::Deallocate(allocation);
+         }
+      }
+
+      template<CT::Container C>
+      void ReparentLinkedPages(this C& self) {
+         if (not self.template GetAllocation<Id::First>())
+            return;
+         auto* links = self.GetPages();
+         if (links->next)
+            static_cast<C*>(links->next)->GetPages()->prev = &self;
+      }
+
       /// Get a handle from a pointer to an element                           
       template<CT::Container C>
       auto GetHandleFromPointer(this C&& self, CT::Sparse auto ptr) -> DecideHandle<C> {

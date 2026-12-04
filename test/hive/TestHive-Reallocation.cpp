@@ -277,3 +277,182 @@ TEST_CASE_TEMPLATE("Test THive integrity after page allocations and iteration", 
    REQUIRE(memoryState.Assert());
    REQUIRE_FALSE(Allocator::CollectGarbage());
 }
+
+TEST_CASE("THive page ownership survives transfers and clearing") {
+   (void) MetaDataOf<THive<int>>();
+   MemoryState memoryState;
+   REQUIRE(memoryState.Assert());
+
+   {
+      THive<int> source;
+      for (int i = 0; i < 100; ++i)
+         source.Emplace(i);
+
+      THive<int> target;
+      SUBCASE("Move construction") {
+         THive<int> moved {Move(source)};
+         target = Move(moved);
+         REQUIRE(moved.IsEmpty());
+         REQUIRE(moved.GetReserved() == 0);
+      }
+      SUBCASE("Abandon construction") {
+         THive<int> moved {Absorb, Abandon(source)};
+         target = Move(moved);
+         REQUIRE(moved.IsEmpty());
+      }
+      SUBCASE("Move assignment replaces existing pages") {
+         for (int i = 0; i < 100; ++i)
+            target.Emplace(-i);
+         target = Move(source);
+      }
+
+      REQUIRE(source.IsEmpty());
+      REQUIRE(source.GetReserved() == 0);
+      REQUIRE(target.GetCount() == 100);
+      int expected = 99;
+      for (auto it = target.rbegin(); it != target.rend(); ++it)
+         REQUIRE(*it == expected--);
+      REQUIRE(expected == -1);
+
+      const auto capacity = target.GetReserved();
+      target.Clear();
+      REQUIRE(target.IsEmpty());
+      REQUIRE(target.GetReserved() == capacity);
+      for (int i = 0; i < 100; ++i)
+         target.Emplace(i);
+      REQUIRE(target.GetCount() == 100);
+      REQUIRE(target.GetReserved() == capacity);
+      target.Reset();
+      REQUIRE(target.IsEmpty());
+      REQUIRE(target.GetReserved() == 0);
+   }
+
+   REQUIRE(memoryState.Assert());
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
+
+TEST_CASE("THive copies and moves allocated pages") {
+   THive<int> source;
+   for (int i = 0; i < 100; ++i)
+      source.Emplace(i);
+   REQUIRE(source.Erase(5) == 1);
+   REQUIRE(source.Erase(35) == 1);
+
+   {
+      THive<int> copied {Absorb, Copy(source)};
+      THive<int> cloned {Absorb, Clone(source)};
+      for (auto const* hive : {&copied, &cloned}) {
+         REQUIRE(hive->GetCount() == 98);
+         for (int i = 0; i < 100; ++i)
+            REQUIRE(bool(hive->Find(i)) == (i != 5 and i != 35));
+      }
+   }
+
+   source.Clear();
+   const auto capacity = source.GetReserved();
+   SUBCASE("Move an empty allocated hive") {
+      THive<int> moved {Move(source)};
+      REQUIRE(source.GetReserved() == 0);
+      REQUIRE(moved.IsEmpty());
+      REQUIRE(moved.GetReserved() == capacity);
+      for (int i = 0; i < 100; ++i)
+         moved.Emplace(i);
+      REQUIRE(moved.GetCount() == 100);
+      REQUIRE(moved.GetReserved() == capacity);
+   }
+   SUBCASE("Abandon an empty allocated hive") {
+      THive<int> abandoned {Absorb, Abandon(source)};
+      REQUIRE(source.IsEmpty());
+      REQUIRE(source.GetReserved() == 0);
+      REQUIRE(abandoned.IsEmpty());
+      REQUIRE(abandoned.GetReserved() == capacity);
+      for (int i = 0; i < 100; ++i)
+         abandoned.Emplace(i);
+      REQUIRE(abandoned.GetCount() == 100);
+      REQUIRE(abandoned.GetReserved() == capacity);
+   }
+}
+
+TEST_CASE("THive copies sparse multi-page values") {
+   int values[100] {};
+   THive<int*> source;
+   for (int i = 0; i < 100; ++i) {
+      values[i] = i;
+      source.Emplace(&values[i]);
+   }
+   REQUIRE(source.Erase(&values[35]) == 1);
+   THive<int*> copied {Absorb, Copy(source)};
+   REQUIRE(copied.GetCount() == 99);
+   for (int i = 0; i < 100; ++i)
+      REQUIRE(bool(copied.Find(&values[i])) == (i != 35));
+   copied.Clear();
+   REQUIRE(copied.IsEmpty());
+   REQUIRE(source.GetCount() == 99);
+}
+
+TEST_CASE("THive bidirectional iterators cross page boundaries and holes") {
+   THive<int> hive;
+   for (int i = 0; i < 100; ++i)
+      hive.Emplace(i);
+   for (int i : {0, 31, 32, 63, 95, 99})
+      REQUIRE(hive.Erase(i) == 1);
+
+   auto it = hive.end();
+   for (int i = 99; i >= 0; --i) {
+      if (i == 0 or i == 31 or i == 32 or i == 63 or i == 95 or i == 99)
+         continue;
+      REQUIRE(*--it == i);
+   }
+   REQUIRE(it == hive.begin());
+
+   auto reverse = hive.rend();
+   for (int i = 0; i < 100; ++i) {
+      if (i == 0 or i == 31 or i == 32 or i == 63 or i == 95 or i == 99)
+         continue;
+      REQUIRE(*--reverse == i);
+   }
+   REQUIRE(reverse == hive.rbegin());
+}
+
+#if LANGULUS_FEATURE(MANAGED_MEMORY)
+TEST_CASE("THive sparse multi-page copies retain managed references") {
+   ::std::vector<::std::unique_ptr<ScopedElement<int*, true>>> elements;
+   for (int i = 0; i < 100; ++i)
+      elements.emplace_back(::std::make_unique<ScopedElement<int*, true>>(i));
+
+   THive<int*> source;
+   for (auto const& element : elements)
+      source.Emplace(**element);
+   REQUIRE(source.Erase(**elements[35]) == 1);
+   for (int i = 0; i < 100; ++i)
+      REQUIRE(elements[i]->entries[1]->GetUses() == (i == 35 ? 1 : 2));
+
+   THive<int*> copied {Absorb, Copy(source)};
+   REQUIRE(copied.GetCount() == 99);
+   for (int i = 0; i < 100; ++i) {
+      REQUIRE(bool(copied.Find(**elements[i])) == (i != 35));
+      REQUIRE(elements[i]->entries[1]->GetUses() == (i == 35 ? 1 : 3));
+   }
+
+   {
+      THive<int*> cloned {Absorb, Clone(source)};
+      REQUIRE(cloned.GetCount() == 99);
+      for (auto value : static_cast<THive<int*> const&>(cloned)) {
+         REQUIRE(value);
+         REQUIRE(*value >= 0);
+         REQUIRE(*value < 100);
+         REQUIRE(*value != 35);
+         REQUIRE(value != **elements[*value]);
+      }
+      for (int i = 0; i < 100; ++i)
+         REQUIRE(elements[i]->entries[1]->GetUses() == (i == 35 ? 1 : 3));
+   }
+
+   copied.Clear();
+   for (int i = 0; i < 100; ++i)
+      REQUIRE(elements[i]->entries[1]->GetUses() == (i == 35 ? 1 : 2));
+   source.Clear();
+   for (auto const& element : elements)
+      REQUIRE(element->entries[1]->GetUses() == 1);
+}
+#endif
