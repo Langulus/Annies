@@ -36,7 +36,7 @@ namespace Langulus::Annies::Component
       LHS& operator += (this LHS& lhs, RHS&& rhs) {
          using ITEM = CT::RemoveAllBoundedArrays<RHS>;
 
-         if constexpr (CT::Array<RHS>) {
+         if constexpr (CT::BoundedArray<RHS>) {
             if constexpr (requires { LHS {LglsFwd(rhs)}; }) {
                // Some containers have bounded array constructors       
                lhs.Concat(LHS {LglsFwd(rhs)});
@@ -93,7 +93,7 @@ namespace Langulus::Annies::Component
       LHS& operator += (this LHS& lhs, RHS&& rhs) {
          using ITEM = CT::RemoveAllBoundedArrays<RHS>;
 
-         if constexpr (CT::Array<RHS>) {
+         if constexpr (CT::BoundedArray<RHS>) {
             using I = IntentOf(rhs);
             for (auto& i : DeintCast(rhs)) {
                if constexpr (Same<ITEM, LHS>)
@@ -131,7 +131,7 @@ namespace Langulus::Annies
       using ITEM = CT::RemoveAllBoundedArrays<LHS>;
       RHS temp;
 
-      if constexpr (CT::Array<LHS>) {
+      if constexpr (CT::BoundedArray<LHS>) {
          if constexpr (requires { RHS {lhs}; }) {
             // Some containers have bounded array constructors          
             temp.Concat(RHS {lhs}, rhs);
@@ -184,7 +184,7 @@ namespace Langulus::Annies
       using ITEM = CT::RemoveAllBoundedArrays<RHS>;
       LHS temp;
 
-      if constexpr (CT::Array<RHS>) {
+      if constexpr (CT::BoundedArray<RHS>) {
          if constexpr (requires { LHS {rhs}; }) {
             // Some containers have bounded array constructors          
             temp.Concat(lhs, LHS {rhs});

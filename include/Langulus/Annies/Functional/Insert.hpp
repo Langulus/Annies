@@ -199,18 +199,18 @@ namespace Langulus::Annies::Component
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
          }
-         else if constexpr (Same<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>) {
+         else if constexpr (Same<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>)
-               self.template SetType<Decvq<Deref<CT::ReflectedAs<Deint<A1>>>>>();
+               self.template SetType<Decvq<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>>>();
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
          }
-         else if constexpr (requires { typename ::std::common_type_t<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>::type; }) {
+         else if constexpr (requires { typename ::std::common_type_t<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>::type; }) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>)
-               self.template SetType<typename ::std::common_type_t<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>::type>();
+               self.template SetType<typename ::std::common_type_t<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>::type>();
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
@@ -226,7 +226,8 @@ namespace Langulus::Annies::Component
 
             if (not self.IsDisowned() and self.GetUses() == 1 and not deepened) {
                // This is empty, but preallocated                    
-               TODO();
+               if (rhs_count > self.GetReserved())
+                  self.AllocateMore(rhs_count);
             }
             else {
                // This is empty and unallocated                      
@@ -239,7 +240,7 @@ namespace Langulus::Annies::Component
               (InsertInner(to, LglsFwd(an)), ...);
             }
             catch (...) {
-               // Account for throws inside constructors             
+               // Account for throws inside constructors
                size_t const inserted = to - self.GetHandle();
                TODO(); //TODO a gap remains, move things back
                self.SetCountInner(inserted);
@@ -260,59 +261,23 @@ namespace Langulus::Annies::Component
          size_t const all_count = lhs_count + rhs_count;
          size_t const offset    = self.SimplifyIndex(idx);
 
-         if (not self.IsDisowned() and self.GetUses() == 1 and not deepened) {
-            // No need to branch-out                                 
-            self.AllocateMore(all_count);
-            auto to = self.GetHandle() + offset;
-            MakeGap(to, offset, lhs_count, rhs_count);
+         self.BranchOut(all_count);
+         auto to = self.GetHandle() + offset;
+         MakeGap(to, offset, lhs_count, rhs_count);
 
-            try {
-               InsertInner(to, LglsFwd(a1));
-              (InsertInner(to, LglsFwd(an)), ...);
-            }
-            catch (...) {
-               // Account for throws inside constructors             
-               size_t const inserted = to - self.GetHandle();
-               TODO(); //TODO a gap remains, move things back
-               self.SetCountInner(inserted);
-
-               if constexpr (CT::NullTerminated<C>)
-                  memset(to.GetRaw(), 0, 1);
-               throw;
-            }
+         try {
+            InsertInner(to, LglsFwd(a1));
+           (InsertInner(to, LglsFwd(an)), ...);
          }
-         else {
-            // We need to branch-out: insert old and new elements    
-            // in another container, which we will later swap.       
-            C temp {Disown{self}};
-            temp.Reserve(all_count);
-            auto src = self.GetHandle();
-            auto dst = temp.GetHandle();
+         catch (...) {
+            // Account for throws inside constructors
+            size_t const inserted = to - self.GetHandle();
+            TODO(); //TODO a gap remains, move things back
+            self.SetCountInner(inserted);
 
-            // Copy original before 'offset'                         
-            CopyRegion(src, dst, offset);
-
-            // Copy new elements in the gap                          
-            try {
-               InsertInner(dst, LglsFwd(a1));
-              (InsertInner(dst, LglsFwd(an)), ...);
-            }
-            catch (...) {
-               // Account for throws inside constructors             
-               size_t const inserted = dst - self.GetHandle();
-               TODO(); //TODO a gap remains, move things back
-               self.SetCountInner(inserted);
-
-               if constexpr (CT::NullTerminated<C>)
-                  memset(dst.GetRaw(), 0, 1);
-               throw;
-            }
-
-            // Copy original after 'offset'                          
-            CopyRegion(src, dst, lhs_count - offset);
-
-            // Swap                                                  
-            self.Swap(temp);
+            if constexpr (CT::NullTerminated<C>)
+               memset(to.GetRaw(), 0, 1);
+            throw;
          }
 
          self.SetCountInner(all_count);
@@ -389,7 +354,7 @@ namespace Langulus::Annies::Component
       static_assert(CT::ContainsMany<C>,
          "Container should support multiple elements");
 
-      if constexpr (CONVERT and not Same<TypeOf<C>, Deint<A1>, Deint<AN>...>) {
+      if constexpr (CONVERT and not Same<TypeOf<C>, CT::RemoveAllBoundedArrays<A1>, CT::RemoveAllBoundedArrays<AN>...>) {
          // Conversion to AS required.                               
          size_t const initial_count = self.GetCountInner();
          size_t offset = initial_count;
@@ -426,18 +391,18 @@ namespace Langulus::Annies::Component
                
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
          }
-         else if constexpr (Same<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>) {
+         else if constexpr (Same<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>)
-               self.template SetType<Decvq<Deref<CT::ReflectedAs<Deint<A1>>>>>();
+               self.template SetType<Decvq<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>>>();
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
          }
-         else if constexpr (requires { typename ::std::common_type_t<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>::type; }) {
+         else if constexpr (requires { typename ::std::common_type_t<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>::type; }) {
             // Insertions have a common type                         
             if constexpr (not Same<A1, Describe>)
-               self.template SetType<typename ::std::common_type_t<CT::ReflectedAs<Deint<A1>>, CT::ReflectedAs<Deint<AN>>...>::type>();
+               self.template SetType<typename ::std::common_type_t<CT::ReflectedAs<CT::RemoveAllBoundedArrays<A1>>, CT::ReflectedAs<CT::RemoveAllBoundedArrays<AN>>...>::type>();
 
             ThisCom::PrepareForInsertion(LglsFwd(a1), rhs_count, deepened);
            (ThisCom::PrepareForInsertion(LglsFwd(an), rhs_count, deepened), ...);
@@ -921,7 +886,7 @@ namespace Langulus::Annies::Component
    /// containers.                                                         
    ///   @attention operates in all relevant dimensions simultaneously     
    TEMPLATE template<class C, class A>
-   void LGLSCOM::PrepareForInsertion(this C& /*self*/, A&& a, size_t& out_count, bool& /*deepened*/) {
+   void LGLSCOM::PrepareForInsertion(this C& /*self*/, A&& /*a*/, size_t& out_count, bool& /*deepened*/) {
       if constexpr (CT::Handle<A>) {
          // Inserting handles                                        
          /*if (not deepened) {
@@ -946,7 +911,10 @@ namespace Langulus::Annies::Component
                out_count = 2;
                return;
             }*/
-            out_count += GetAllExtentsOf(a);
+            if constexpr (CT::BoundedArray<A>)
+               out_count += sizeof(Deint<A>) / sizeof(CT::RemoveAllBoundedArrays<A>);
+            else
+               ++out_count;
          /*}
          else ++out_count;*/
       }
@@ -983,14 +951,14 @@ namespace Langulus::Annies::Component
             dictionary = self.GetDictionary();
          }
 
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i)
                Langulus::Serialize(DeintCast(a)[i], converted, dictionary);
          }
          else Langulus::Serialize(DeintCast(a), converted, dictionary);
       }
       else {
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i)
                Langulus::Serialize(DeintCast(a)[i], converted);
          }
@@ -1017,18 +985,14 @@ namespace Langulus::Annies::Component
       }
 
       // Non-converting insertion                                    
-      if constexpr (CT::Array<T>) {
+      if constexpr (CT::BoundedArray<T>) {
          for (size_t i = 0; i < ExtentOf<T>; ++i) {
-            Id::ForEach([&]<Cid D>{
-               if constexpr (Same<Deint<I>, Describe>)
-                  to.template EmplaceWithIntent<D>(a[i]);
-               else if constexpr (CT::Copied<I>)
-                  to.template EmplaceWithIntent<D>(Refer(DeintCast(a)[i]));
-               else
-                  to.template EmplaceWithIntent<D>(I::Nest(DeintCast(a)[i]));
-            });
-            
-            ++to;
+            if constexpr (Same<Deint<I>, Describe>)
+               InsertInner(to, a[i]);
+            else if constexpr (CT::Copied<I>)
+               InsertInner(to, Refer(DeintCast(a)[i]));
+            else
+               InsertInner(to, I::Nest(DeintCast(a)[i]));
          }
       }
       else {

@@ -206,7 +206,7 @@ namespace Langulus::Annies
             return UnfoldInsert(Refer(DeintCast(item)));
       }
 
-      if constexpr (CT::Array<T>) {
+      if constexpr (CT::BoundedArray<T>) {
          if constexpr (CT::Text<T>) {
             // Implicitly convert string literals to Text containers    
             InsertInner(Text {S::Nest(item)});
@@ -215,7 +215,7 @@ namespace Langulus::Annies
          else {
             // Unfold-insert anything else                              
             size_t inserted = 0;
-            for (auto& key : item)
+            for (auto& key : DeintCast(item))
                inserted += UnfoldInsert(S::Nest(key));
             return inserted;
          }

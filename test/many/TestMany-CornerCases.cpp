@@ -6,6 +6,275 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "TestManyCommon.hpp"
+#include <Langulus/Neat.hpp>
+#include <Langulus/TSet.hpp>
+#include <array>
+
+
+SCENARIO("Inserting reflected arrays as values") {
+   using Vector = std::array<int, 3>;
+   static_assert(CT::Array<Vector> and not CT::BoundedArray<Vector>);
+   const Vector first {1, 2, 3};
+   const Vector second {4, 5, 6};
+
+   WHEN("Inserting into typed and type-erased sequences") {
+      TMany<Vector> typed;
+      REQUIRE(typed.Insert(first) == 1);
+      REQUIRE(typed.InsertAt(Index::Front, Refer(second)) == 1);
+      REQUIRE(typed.GetCount() == 2);
+      REQUIRE(typed[0] == second);
+      REQUIRE(typed[1] == first);
+
+      Many erased;
+      REQUIRE(erased.Insert(first) == 1);
+      REQUIRE(erased.GetCount() == 1);
+      REQUIRE(erased.IsExact<Vector>());
+      REQUIRE(erased.AsAt<Vector>(0) == first);
+   }
+
+   WHEN("Inserting a native array of reflected arrays") {
+      const Vector values[] {first, second};
+      TMany<Vector> typed;
+      REQUIRE(typed.Insert(values) == 2);
+      REQUIRE(typed.GetCount() == 2);
+      REQUIRE(typed[0] == first);
+      REQUIRE(typed[1] == second);
+
+      TMany<Vector> mixed;
+      REQUIRE(mixed.Insert(values, first) == 3);
+      REQUIRE(mixed.GetCount() == 3);
+      REQUIRE(mixed[0] == first);
+      REQUIRE(mixed[1] == second);
+      REQUIRE(mixed[2] == first);
+
+      Many erased;
+      REQUIRE(erased.InsertAt(Index::Front, values, first) == 3);
+      REQUIRE(erased.IsExact<Vector>());
+      REQUIRE(erased.GetCount() == 3);
+      REQUIRE(erased.AsAt<Vector>(2) == first);
+   }
+
+   WHEN("Inserting and merging nested native arrays of reflected arrays") {
+      const Vector values[2][2] {{first, second}, {first, second}};
+      TMany<Vector> inserted;
+      REQUIRE(inserted.Insert(Refer(values)) == 4);
+      REQUIRE(inserted.GetCount() == 4);
+      REQUIRE(inserted[0] == first);
+      REQUIRE(inserted[1] == second);
+      REQUIRE(inserted[2] == first);
+      REQUIRE(inserted[3] == second);
+
+      TMany<Vector> concatenated;
+      concatenated += values;
+      auto appended = TMany<Vector> {} + values;
+      auto prepended = values + TMany<Vector> {};
+      REQUIRE(concatenated.GetCount() == 4);
+      REQUIRE(appended.GetCount() == 4);
+      REQUIRE(prepended.GetCount() == 4);
+      for (size_t i = 0; i < 4; ++i) {
+         REQUIRE(concatenated[i] == inserted[i]);
+         REQUIRE(appended[i] == inserted[i]);
+         REQUIRE(prepended[i] == inserted[i]);
+      }
+
+      TMany<Vector> merged;
+      REQUIRE(merged.Merge(Refer(values)) == 2);
+      REQUIRE(merged.GetCount() == 2);
+      REQUIRE(merged[0] == first);
+      REQUIRE(merged[1] == second);
+
+      TSet<Vector> set;
+      REQUIRE(set.Merge(Refer(values)) == 2);
+      REQUIRE(set.GetCount() == 2);
+      REQUIRE(set.Contains(first));
+      REQUIRE(set.Contains(second));
+   }
+
+   WHEN("Using insertion and concatenation operators") {
+      TMany<Vector> typed;
+      typed << first;
+      typed += second;
+      REQUIRE(typed.GetCount() == 2);
+      REQUIRE(typed[0] == first);
+      REQUIRE(typed[1] == second);
+      auto appended = typed + first;
+      auto prepended = second + typed;
+      REQUIRE(appended.GetCount() == 3);
+      REQUIRE(appended[2] == first);
+      REQUIRE(prepended.GetCount() == 3);
+      REQUIRE(prepended[0] == second);
+   }
+
+   WHEN("Merging into sequences and sets") {
+      TMany<Vector> typed;
+      REQUIRE(typed.Merge(first) == 1);
+      REQUIRE(typed.Merge(first) == 0);
+      REQUIRE(typed.Merge(second) == 1);
+      REQUIRE(typed.GetCount() == 2);
+      REQUIRE(typed[0] == first);
+      REQUIRE(typed[1] == second);
+
+      TSet<Vector> set;
+      REQUIRE(set.Merge(first) == 1);
+      REQUIRE(set.Merge(first) == 0);
+      REQUIRE(set.Merge(second) == 1);
+      REQUIRE(set.GetCount() == 2);
+      REQUIRE(set.Contains(first));
+      REQUIRE(set.Contains(second));
+   }
+
+   WHEN("Inserting into a descriptor") {
+      Neat descriptor {first};
+      REQUIRE(descriptor.GetCount() == 1);
+      REQUIRE(descriptor.IsExact<Vector>());
+
+      const Vector values[] {first, second};
+      Neat arrayDescriptor;
+      REQUIRE(arrayDescriptor.Insert(Refer(values)) == 2);
+      REQUIRE(arrayDescriptor.GetCount() == 2);
+      REQUIRE(arrayDescriptor.IsExact<Vector>());
+   }
+}
+
+SCENARIO("Converting nested native arrays on insertion") {
+   const int values[2][2] {{1, 2}, {3, 4}};
+   Text expected;
+   expected.Insert(1);
+   expected.Insert(2);
+   expected.Insert(3);
+   expected.Insert(4);
+
+   Text inserted;
+   inserted.Insert(values);
+   REQUIRE(inserted == expected);
+
+   Text concatenated;
+   concatenated += values;
+   REQUIRE(concatenated == expected);
+
+   const char characters[] {'a', 'b'};
+   Text text;
+   REQUIRE(text.Insert(characters) == 2);
+   REQUIRE(text == "ab");
+   Text merged;
+   REQUIRE(merged.Merge(characters) == 2);
+   REQUIRE(merged == "ab");
+}
+
+SCENARIO("Merging at a position") {
+   WHEN("Merging into an empty preallocated sequence") {
+      TMany<int> values;
+      values.Reserve(8);
+      REQUIRE(values.MergeAt(Index::Front, 2) == 1);
+      REQUIRE(values.GetCount() == 1);
+      REQUIRE(values[0] == 2);
+      REQUIRE(values.MergeAt(Index::Front, 2) == 0);
+   }
+
+   WHEN("Merging arrays and multiple arguments into a shared sequence") {
+      TMany<int> values {1, 4};
+      TMany<int> original {values};
+      const int additions[2][2] {{2, 3}, {2, 1}};
+      REQUIRE(values.MergeAt(1, Refer(additions), 3, 5) == 3);
+      REQUIRE(values.GetCount() == 5);
+      REQUIRE(values[0] == 1);
+      REQUIRE(values[1] == 2);
+      REQUIRE(values[2] == 3);
+      REQUIRE(values[3] == 5);
+      REQUIRE(values[4] == 4);
+      REQUIRE(original.GetCount() == 2);
+      REQUIRE(original[0] == 1);
+      REQUIRE(original[1] == 4);
+
+      TMany<int> inserted {original};
+      REQUIRE(inserted.InsertAt(1, 7) == 1);
+      REQUIRE(inserted.GetCount() == 3);
+      REQUIRE(inserted[0] == 1);
+      REQUIRE(inserted[1] == 7);
+      REQUIRE(inserted[2] == 4);
+      REQUIRE(original.GetCount() == 2);
+
+      values >>= 0;
+      REQUIRE(values[0] == 0);
+      REQUIRE(values.MergeAt(Index::Back, 6) == 1);
+      REQUIRE(values[values.GetCount() - 1] == 6);
+   }
+
+   WHEN("Merging reflected values and a range") {
+      using Vector = std::array<int, 3>;
+      const Vector first {1, 2, 3};
+      const Vector second {4, 5, 6};
+      Many erased;
+      REQUIRE(erased.MergeAt(Index::Front, first) == 1);
+      REQUIRE(erased.MergeAt(Index::Front, first) == 0);
+      REQUIRE(erased.MergeAt(Index::Front, second) == 1);
+      REQUIRE(erased.GetCount() == 2);
+      REQUIRE(erased.AsAt<Vector>(0) == second);
+      REQUIRE(erased.AsAt<Vector>(1) == first);
+
+      const Vector vectors[] {second, first, second};
+      TMany<Vector> typed;
+      REQUIRE(typed.MergeAt(Index::Front, vectors) == 2);
+      REQUIRE(typed.GetCount() == 2);
+      REQUIRE(typed[0] == second);
+      REQUIRE(typed[1] == first);
+
+      TMany<int> target {1, 4};
+      TMany<int> source {2, 3, 2, 4};
+      REQUIRE(target.MergeRangeAt(1, source) == 2);
+      REQUIRE(target.GetCount() == 4);
+      REQUIRE(target[0] == 1);
+      REQUIRE(target[1] == 2);
+      REQUIRE(target[2] == 3);
+      REQUIRE(target[3] == 4);
+
+      Many erasedSource {5, 6, 5};
+      REQUIRE(target.MergeRangeAt(Index::Back, erasedSource) == 2);
+      REQUIRE(target[4] == 5);
+      REQUIRE(target[5] == 6);
+      REQUIRE(target.MergeRangeAt(Index::Front, target) == 0);
+      REQUIRE(target.GetCount() == 6);
+   }
+
+   WHEN("Merging serialized values at a position") {
+      Text text {"24"};
+      REQUIRE(text.MergeAt(Index::Front, 123) == 2);
+      REQUIRE(text == "1324");
+      REQUIRE(text.MergeAt(Index::Back, 13) == 0);
+
+      Text mixed {"B"};
+      REQUIRE(mixed.MergeAt(Index::Front, 'a', 112, 'z') == 4);
+      REQUIRE(mixed == "a12zB");
+
+      Text appended {"13"};
+      REQUIRE(appended.Merge(123) == 1);
+      REQUIRE(appended == "132");
+
+      Many characters {'a', 'b', 'a'};
+      Text fromErased {"b"};
+      REQUIRE(fromErased.MergeRangeAt(Index::Front, characters) == 1);
+      REQUIRE(fromErased == "ab");
+
+      Text source {"xy"};
+      auto handle = source.GetHandle();
+      Text fromHandle {"z"};
+      REQUIRE(fromHandle.MergeAt(Index::Front, handle) == 1);
+      REQUIRE(fromHandle == "xz");
+   }
+
+   WHEN("Cloning a range into itself") {
+      ScopedElement<int*, true> item {42};
+      TMany<int*> values;
+      values.Insert(*item);
+      REQUIRE(values.MergeRangeAt(Index::Front, Clone(values)) == 1);
+      REQUIRE(values.GetCount() == 2);
+      REQUIRE(values[0] != values[1]);
+      REQUIRE(*values[0] == 42);
+      REQUIRE(*values[1] == 42);
+   }
+
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
 
 
 SCENARIO("Pushing one sparse container, and then two more, one being the first") {

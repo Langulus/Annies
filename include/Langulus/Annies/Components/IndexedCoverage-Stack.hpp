@@ -277,7 +277,7 @@ namespace Langulus::Annies::Component
       ///   @return handle of the found item                                  
       template<Cid SID = ID, class C, CT::NoIntent H> requires Relevant<SID>
       auto TableSearch(this C const& self, H const& item) assumptious -> DecideHandle<C> {
-         static_assert(not CT::Array<H>);
+         static_assert(not CT::BoundedArray<H>);
          static_assert(CT::NotHandle<H> or not CT::Multidimensional<H>);
 
          // Decide the comparison function for type-erased tables       

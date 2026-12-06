@@ -26,134 +26,79 @@ namespace Langulus::Annies::Component
       static_assert(CT::ContainsMany<C>,
          "Container should support multiple elements");
 
-      if constexpr (CONVERT and not Same<TypeOf<C>, Deint<A1>, Deint<AN>...>) {
-         // Conversion to C required.                                
-         size_t const initial_count = self.GetCountInner();
-         size_t offset = self.SimplifyIndex(idx);
-         // ConvertMergeInner uses MergeRangeAt, so any exceptions   
-         // will be handled there                                    
-         ThisCom::ConvertMergeInner(offset, LglsFwd(a1));
-        (ThisCom::ConvertMergeInner(offset, LglsFwd(an)), ...);
-         if_available(self.SetHashInner(0));
-         return self.GetCountInner() - initial_count;
+      size_t offset;
+      if (self.IsEmpty()) {
+         self.AssertZeroIndex(idx);
+         offset = 0;
       }
-      else {
-         // No conversion required.                                  
-         // Check all types, and gather the number of insertions.    
-         ::std::vector<size_t> reduced;
-         ThisCom::PrepareForMerging(FWDIntent(a1), reduced);
-        (ThisCom::PrepareForMerging(FWDIntent(an), reduced), ...);
-         if (reduced.empty())
-            return 0;
-         
-         size_t const lhs_count = self.GetCount();
-         if (lhs_count == 0) {
-            self.AssertZeroIndex(idx);
+      else offset = self.SimplifyIndex(idx);
+      const size_t initial_count = self.GetCount();
 
-            if (not self.IsDisowned() and self.GetUses() == 1) {
-               // This is empty, but preallocated                    
-               TODO();
-            }
-            else {
-               // This is empty and unallocated                      
-               self.AllocateFresh(reduced.size());
-            }
-
-            auto to = self.GetHandle();
-            size_t const* it = reduced.data();
-            size_t counter = 0;
-
-            try {
-               MergeInnerLinear(to, it, counter, LglsFwd(a1));
-              (MergeInnerLinear(to, it, counter, LglsFwd(an)), ...);
-            }
-            catch (...) {
-               // Account for throws inside constructors          
-               size_t const inserted = to - self.GetHandle();
-               TODO(); //TODO a gap remains, move things back
-               self.SetCountInner(inserted);
-
-               if constexpr (CT::NullTerminated<C>)
-                  memset(to.GetRaw(), 0, 1);
-               throw;
-            }
-
-            self.SetCountInner(reduced.size());
-            if constexpr (CT::NullTerminated<C>)
-               memset(to.GetRaw(), 0, 1);
-            if_available(self.SetHashInner(0));
-            return reduced.size();  
+      auto merge = [&](auto&& recurse, auto&& item) -> void {
+         using I = IntentOf(item);
+         if constexpr (CT::BoundedArray<decltype(item)>) {
+            for (auto& element : DeintCast(item))
+               recurse(recurse, I::Nest(element));
          }
-
-         // Reallocate/branch out                                    
-         size_t const all_count = lhs_count + reduced.size();
-         size_t const offset    = self.SimplifyIndex(idx);
-
-         if (not self.IsDisowned() and self.GetUses() == 1) {
-            // No need to branch-out                                 
-            self.AllocateMore(all_count);
-            auto to = self.GetHandle() + offset;
-            MakeGap(to, offset, lhs_count, reduced.size());
-            size_t const* it = reduced.data();
-            size_t counter = 0;
-
-            try {
-               MergeInnerLinear(to, it, counter, LglsFwd(a1));
-              (MergeInnerLinear(to, it, counter, LglsFwd(an)), ...);
+         else if constexpr (CONVERT and CT::Handle<decltype(item)>) {
+            auto&& handle = DeintCast(item);
+            if constexpr (CT::TypeErased<decltype(item)>) {
+               if (handle.template IsSame<TypeOf<C>>())
+                  recurse(recurse, I::Nest(handle.template As<TypeOf<C>>()));
+               else
+                  ThisCom::ConvertMergeInner(offset, LglsFwd(item));
             }
-            catch (...) {
-               // Account for throws inside constructors             
-               size_t const inserted = to - self.GetHandle();
-               TODO(); //TODO a gap (of only one element!!!) remains, move things back
-               self.SetCountInner(inserted);
-
-               if constexpr (CT::NullTerminated<C>)
-                  memset(to.GetRaw(), 0, 1);
-               throw;
-            }
+            else
+               recurse(recurse, I::Nest(*handle));
+         }
+         else if constexpr (CONVERT and not Same<TypeOf<C>, CT::RemoveAllBoundedArrays<decltype(item)>>) {
+            ThisCom::ConvertMergeInner(offset, LglsFwd(item));
          }
          else {
-            // We need to branch-out: insert old and new elements    
-            // in another container, which we will later swap.       
-            C temp {Disown{self}};
-            temp.Reserve(all_count);
-            auto src = self.GetHandle();
-            auto dst = temp.GetHandle();
-            size_t const* it = reduced.data();
             size_t counter = 0;
-
-            // Copy original before 'offset'                         
-            CopyRegion(src, dst, offset);
-
-            // Copy new elements in the gap                          
-            try {
-               MergeInnerLinear(dst, it, counter, LglsFwd(a1));
-              (MergeInnerLinear(dst, it, counter, LglsFwd(an)), ...);
+            ::std::vector<size_t> reduced;
+            ThisCom::PrepareForMerging(FWDIntent(item), counter, reduced);
+            if (not reduced.empty()) {
+               self.InsertAt(offset, LglsFwd(item));
+               ++offset;
             }
-            catch (...) {
-               // Account for throws inside constructors             
-               size_t const inserted = dst - self.GetHandle();
-               TODO(); //TODO a gap remains, move things back
-               self.SetCountInner(inserted);
-               
-               if constexpr (CT::NullTerminated<C>)
-                  memset(dst.GetRaw(), 0, 1);
-               throw;
-            }
-
-            // Copy original after 'offset'                          
-            CopyRegion(src, dst, lhs_count - offset);
-
-            // Swap                                                  
-            self.Swap(temp);
          }
+      };
 
-         self.SetCountInner(all_count);
-         if constexpr (CT::NullTerminated<C>)
-            memset((self.GetHandle() + all_count).GetRaw(), 0, 1);
-         if_available(self.SetHashInner(0));
-         return reduced.size();
+      merge(merge, LglsFwd(a1));
+     (merge(merge, LglsFwd(an)), ...);
+      return self.GetCount() - initial_count;
+   }
+
+   /// MARK: MergeRangeAt
+   TEMPLATE template<CT::IndexedLinearly C>
+   auto LGLSCOM::MergeRangeAt(this C& self, CT::Index auto idx, CT::Container auto&& other) -> Count<C> {
+      size_t offset;
+      if (self.IsEmpty()) {
+         self.AssertZeroIndex(idx);
+         offset = 0;
       }
+      else offset = self.SimplifyIndex(idx);
+      const size_t initial_count = self.GetCount();
+      auto&& source = DeintCast(other);
+      if constexpr (Same<C, Deint<decltype(other)>>) {
+         if (&source == &self) {
+            C snapshot {Refer(source)};
+            return ThisCom::MergeRangeAt(offset, NestIntentOf(other, snapshot));
+         }
+      }
+      auto apply = [&](auto& input) {
+         input.Apply([&](auto& h) {
+            offset += self.MergeAt(offset, NestIntentOf(other, h));
+         });
+      };
+      if constexpr (CT::Cloned<decltype(other)>) {
+         // Clone reads through the handle; retain its actual element type.
+         apply(const_cast<Decay<decltype(source)>&>(source));
+      }
+      else
+         apply(source);
+      return self.GetCount() - initial_count;
    }
 
    /// MARK: Merge                                                         
@@ -168,7 +113,7 @@ namespace Langulus::Annies::Component
       static_assert(CT::ContainsMany<C>,
          "Container should support multiple elements");
 
-      if constexpr (CONVERT and not Same<TypeOf<C>, Deint<A1>, Deint<AN>...>) {
+      if constexpr (CONVERT and not Same<TypeOf<C>, CT::RemoveAllBoundedArrays<A1>, CT::RemoveAllBoundedArrays<AN>...>) {
          // Conversion to C required.                                
          size_t const initial_count = self.GetCountInner();
          size_t offset = initial_count;
@@ -190,10 +135,14 @@ namespace Langulus::Annies::Component
         (ThisCom::PrepareForMerging(FWDIntent(an), counter, reduced), ...);
          if (reduced.empty())
             return 0;
+
+         const size_t unique_count = reduced.size();
+         // Keep the iterator readable after the last selected element.
+         reduced.emplace_back(counter);
          
          // Reallocate/branch out                                    
          size_t const lhs_count = self.GetCount();
-         size_t const all_count = lhs_count + reduced.size();
+         size_t const all_count = lhs_count + unique_count;
          self.BranchOut(all_count);
          
          // Insert the new                                           
@@ -238,7 +187,7 @@ namespace Langulus::Annies::Component
          if constexpr (CT::NullTerminated<C>)
             memset((self.GetHandle() + all_count).GetRaw(), 0, 1);
          if_available(self.SetHashInner(0));
-         return reduced.size();
+         return unique_count;
       }
    }
 
@@ -347,8 +296,7 @@ namespace Langulus::Annies::Component
             }
             else {
                if constexpr (CT::Sparse<TypeOf<A>>) {
-                  auto ptr = a->template As<void*>();
-                  if (ptr == nullptr and self.Contains(ptr)) {
+                  if (*a.what == nullptr and self.Contains(a.what)) {
                      ++counter;
                      return;
                   }
@@ -372,35 +320,48 @@ namespace Langulus::Annies::Component
          out_count.emplace_back(counter);
          ++counter;
       }
-      else if constexpr (CT::Array<A>) {
-         // Inserting array                                          
-         auto contained_in_array_itself = [&](auto& i) -> bool {
-            const ptrdiff_t idx = &i - a.what;
-            for (ptrdiff_t it = 0; it < idx; ++it) {
-               if (a.what[it] == i)
-                  return true;
-            }
-            return false;
-         };
-
-         for (auto& i : a.what) {
-            if constexpr (CT::Cloned<A> and CT::Sparse<decltype(i)>) {
-               if (i == nullptr and (self.Contains(i) or contained_in_array_itself(i))) {
-                  ++counter;
-                  continue;
-               }
+      else if constexpr (CT::BoundedArray<A>) {
+         using Element = CT::RemoveAllBoundedArrays<A>;
+         ::std::vector<Element const*> seen;
+         auto prepare = [&](auto&& recurse, auto& element) -> void {
+            if constexpr (CT::BoundedArray<decltype(element)>) {
+               for (auto& child : element)
+                  recurse(recurse, child);
             }
             else {
-               if (self.Contains(i) or contained_in_array_itself(i)) {
-                  ++counter;
-                  continue;
+               bool duplicate = false;
+               if constexpr (not CT::Cloned<A> or not CT::Sparse<decltype(element)>) {
+                  duplicate = self.Contains(element);
+                  if (not duplicate) {
+                     for (auto previous : seen) {
+                        if (*previous == element) {
+                           duplicate = true;
+                           break;
+                        }
+                     }
+                  }
                }
-            }
+               else if (element == nullptr) {
+                  duplicate = self.Contains(element);
+                  if (not duplicate) {
+                     for (auto previous : seen) {
+                        if (*previous == element) {
+                           duplicate = true;
+                           break;
+                        }
+                     }
+                  }
+               }
 
-            self.DeduceType(i);
-            out_count.emplace_back(counter);
-            ++counter;
-         }
+               if (not duplicate) {
+                  self.DeduceType(element);
+                  out_count.emplace_back(counter);
+                  seen.emplace_back(&element);
+               }
+               ++counter;
+            }
+         };
+         prepare(prepare, a.what);
       }
       else {
          // Inserting element                                        
@@ -432,15 +393,13 @@ namespace Langulus::Annies::Component
          "Use MergeInnerLinear instead");
    
       C converted;
-      if constexpr (CT::Array<T>) {
+      if constexpr (CT::BoundedArray<T>) {
          for (size_t i = 0; i < ExtentOf<T>; ++i)
             Langulus::Serialize(DeintCast(a)[i], converted);
       }
       else Langulus::Serialize(DeintCast(a), converted);
 
-      size_t const offset = converted.GetCount();
-      ThisCom::MergeRangeAt(at, Abandon {converted});
-      at += offset;
+      at += ThisCom::MergeRangeAt(at, Abandon {converted});
    }
 
    /// MARK: MergeInnerLinear                                              
@@ -455,21 +414,12 @@ namespace Langulus::Annies::Component
       static_assert(not CONVERT or Same<TypeOf<H>, IT>,
          "Use ConvertMergeInner instead");
 
-      if constexpr (CT::Array<T>) {
+      if constexpr (CT::BoundedArray<T>) {
          for (size_t i = 0; i < ExtentOf<T>; ++i) {
-            if (*it == counter) {
-               Id::ForEach([&]<Cid D>{
-                  if constexpr (CT::Copied<I>)
-                     to.template EmplaceWithIntent<D>(Refer(DeintCast(a)[i]));
-                  else
-                     to.template EmplaceWithIntent<D>(I::Nest(DeintCast(a)[i]));
-               });
-
-               ++to;
-               ++it;   
-            }
-            
-            ++counter;
+            if constexpr (CT::Copied<I>)
+               MergeInnerLinear(to, it, counter, Refer(DeintCast(a)[i]));
+            else
+               MergeInnerLinear(to, it, counter, I::Nest(DeintCast(a)[i]));
          }
       }
       else {
@@ -500,18 +450,12 @@ namespace Langulus::Annies::Component
       static_assert(not CONVERT or Same<TypeOf<C>, IT>,
          "Use ConvertMergeInnerTable1D instead"); //TODO function not implemented yet
 
-      if constexpr (CT::Array<T>) {
+      if constexpr (CT::BoundedArray<T>) {
          for (size_t i = 0; i < ExtentOf<T>; ++i) {
-            if (*it == counter) {
-               decltype(auto) element = DeintCast(a)[i];
-               if constexpr (CT::Copied<I>)
-                  self.TableEmplace(Refer(element));
-               else
-                  self.TableEmplace(I::Nest(element));
-               ++it;
-            }
-            
-            ++counter;
+            if constexpr (CT::Copied<I>)
+               ThisCom::MergeInnerTable1D(it, counter, Refer(DeintCast(a)[i]));
+            else
+               ThisCom::MergeInnerTable1D(it, counter, I::Nest(DeintCast(a)[i]));
          }
       }
       else {

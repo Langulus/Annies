@@ -54,6 +54,8 @@ namespace Langulus::Annies::Component
       /// MARK: MergeAt                                                       
       /// Insert one or more elements at the specified position only if the   
       /// elements don't exist elsewhere. Supports intents and arrays.        
+      /// Native bounded arrays are unfolded; reflected array-like values
+      /// are merged whole.
       ///   @param idx the index to insert at                                 
       ///   @param a1, an elements or arrays (and their intents) to merge     
       ///   @return the number of inserted elements (after any conversions)   
@@ -189,6 +191,9 @@ namespace Langulus::Annies::Component
          }
       }*/
 
+      /// Merge the elements of a container at the specified position.
+      /// Existing and repeated elements are skipped; order is preserved.
+      ///   @return the number of inserted elements
       template<CT::IndexedLinearly C>
       auto MergeRangeAt(this C&, CT::Index auto, CT::Container auto&&)
          -> Count<C>;
@@ -197,6 +202,8 @@ namespace Langulus::Annies::Component
       /// Insert one or more elements at the performance-optimal position only
       /// if the elements don't exist elsewhere. This usually means at the    
       /// back of a contiguous container. Supports intents and arrays.        
+      /// Native bounded arrays are unfolded; reflected array-like values
+      /// are merged whole.
       ///   @param a1, an elements (and their intents) to insert              
       ///   @attention this is for linearly indexed containers only           
       ///   @return the number of inserted elements (after any conversions)   
@@ -397,7 +404,7 @@ namespace Langulus::Annies::Component
             out_count.emplace_back(counter);
             ++counter;
          }
-         else if constexpr (CT::Array<A>) {
+         else if constexpr (CT::BoundedArray<A>) {
             // Inserting array                                          
             auto contained_in_array_itself = [&](auto& i) -> bool {
                const ptrdiff_t idx = &i - a.what;
@@ -457,7 +464,7 @@ namespace Langulus::Annies::Component
             "Use MergeInnerLinear instead");
       
          C converted;
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i)
                Langulus::Serialize(DeintCast(a)[i], converted);
          }
@@ -480,7 +487,7 @@ namespace Langulus::Annies::Component
          static_assert(not CONVERT or Same<TypeOf<H>, IT>,
             "Use ConvertMergeInner instead");
 
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i) {
                if (*it == counter) {
                   Id::ForEach([&]<Cid D>{
@@ -525,7 +532,7 @@ namespace Langulus::Annies::Component
          static_assert(not CONVERT or Same<TypeOf<C>, IT>,
             "Use ConvertMergeInnerTable1D instead"); //TODO function not implemented yet
 
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i) {
                if (*it == counter) {
                   decltype(auto) element = DeintCast(a)[i];

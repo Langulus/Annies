@@ -156,6 +156,8 @@ namespace Langulus::Annies::Component
       /// MARK: InsertAt                                                      
       /// Insert one or more elements at the specified position. Supports     
       /// intents and arrays.                                                 
+      /// Native bounded arrays are unfolded; reflected array-like values
+      /// are inserted whole.
       /// Insertion, unlike concatenation, may attempt to convert arguments   
       /// (if AS is specified), or deepen the container, in order to be able  
       /// to insert.                                                          
@@ -358,6 +360,8 @@ namespace Langulus::Annies::Component
       /// Insert one or more elements at the performance-optimal position.    
       /// This usually means at the back of a contiguous container. Supports  
       /// intents and arrays.                                                 
+      /// Native bounded arrays are unfolded; reflected array-like values
+      /// are inserted whole.
       /// Insertion, unlike concatenation, may attempt to convert arguments   
       /// (if AS is specified), or deepen the container, in order to be able  
       /// to insert.                                                          
@@ -914,7 +918,10 @@ namespace Langulus::Annies::Component
                   out_count = 2;
                   return;
                }
-               out_count += GetAllExtentsOf(a);
+               if constexpr (CT::BoundedArray<A>)
+                  out_count += sizeof(Deint<A>) / sizeof(CT::RemoveAllBoundedArrays<A>);
+               else
+                  ++out_count;
             }
             else ++out_count;
          }
@@ -951,14 +958,14 @@ namespace Langulus::Annies::Component
                dictionary = self.GetDictionary();
             }
 
-            if constexpr (CT::Array<T>) {
+            if constexpr (CT::BoundedArray<T>) {
                for (size_t i = 0; i < ExtentOf<T>; ++i)
                   Langulus::Serialize(DeintCast(a)[i], converted, dictionary);
             }
             else Langulus::Serialize(DeintCast(a), converted, dictionary);
          }
          else {
-            if constexpr (CT::Array<T>) {
+            if constexpr (CT::BoundedArray<T>) {
                for (size_t i = 0; i < ExtentOf<T>; ++i)
                   Langulus::Serialize(DeintCast(a)[i], converted);
             }
@@ -985,16 +992,12 @@ namespace Langulus::Annies::Component
          }
 
          // Non-converting insertion                                    
-         if constexpr (CT::Array<T>) {
+         if constexpr (CT::BoundedArray<T>) {
             for (size_t i = 0; i < ExtentOf<T>; ++i) {
-               Id::ForEach([&]<Cid D>{
-                  if constexpr (CT::Copied<I>)
-                     to.template EmplaceWithIntent<D>(Refer(DeintCast(a)[i]));
-                  else
-                     to.template EmplaceWithIntent<D>(I::Nest(DeintCast(a)[i]));
-               });
-               
-               ++to;
+               if constexpr (CT::Copied<I>)
+                  InsertInner(to, Refer(DeintCast(a)[i]));
+               else
+                  InsertInner(to, I::Nest(DeintCast(a)[i]));
             }
          }
          else {
