@@ -6,7 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
-#include "SerializeText.hpp"
+#include "Text.hpp"
 
 
 namespace Langulus::Annies

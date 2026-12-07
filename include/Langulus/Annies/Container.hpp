@@ -53,6 +53,75 @@ namespace Langulus::Annies
       template<Cid>
       struct Slice : DisambiguatorTag {};
 
+      /// Share suffix traversals between containers with common components.
+      template<class PICK>
+      constexpr No GetStackOffsetInner(size_t&, Types<>) noexcept {
+         return {};
+      }
+
+      template<class PICK, class C, class... REST>
+      constexpr auto GetStackOffsetInner(size_t& offset, Types<C, REST...>) noexcept {
+         if constexpr (requires { typename C::Subcomponents; }) {
+            using Result = decltype(GetStackOffsetInner<PICK>(offset, typename C::Subcomponents{}));
+            if constexpr (::std::same_as<Result, No>) {
+               GetStackOffsetInner<PICK>(offset, typename C::Subcomponents{});
+               return GetStackOffsetInner<PICK>(offset, Types<REST...>{});
+            }
+            else
+               return GetStackOffsetInner<PICK>(offset, typename C::Subcomponents{});
+         }
+         else if constexpr (CT::DerivedFrom<C, PICK>)
+            return true;
+         else {
+            if constexpr (requires { typename C::StackRequest; }) {
+               if constexpr (CT::NotVoid<typename C::StackRequest>)
+                  ++offset;
+            }
+            return GetStackOffsetInner<PICK>(offset, Types<REST...>{});
+         }
+      }
+
+      template<class PICK, Cid SID>
+      constexpr No GetHeapFooterOffsetInner(
+         size_t, size_t, size_t&, Types<>
+      ) noexcept {
+         return {};
+      }
+
+      template<class PICK, Cid SID, class C, class... REST>
+      constexpr auto GetHeapFooterOffsetInner(
+         size_t const count, size_t const indirects, size_t& offset,
+         Types<C, REST...>
+      ) noexcept {
+         if constexpr (requires { typename C::Subcomponents; }) {
+            using Result = decltype(GetHeapFooterOffsetInner<PICK, SID>(
+               count, indirects, offset, typename C::Subcomponents{}));
+            if constexpr (::std::same_as<Result, No>) {
+               GetHeapFooterOffsetInner<PICK, SID>(
+                  count, indirects, offset, typename C::Subcomponents{});
+               return GetHeapFooterOffsetInner<PICK, SID>(
+                  count, indirects, offset, Types<REST...>{});
+            }
+            else
+               return GetHeapFooterOffsetInner<PICK, SID>(
+                  count, indirects, offset, typename C::Subcomponents{});
+         }
+         else if constexpr (CT::DerivedFrom<C, PICK>)
+            return true;
+         else {
+            if constexpr (requires { typename C::HeapRequest; }) {
+               using R = typename C::HeapRequest;
+               if constexpr (Component::IsLocalFooterRequest<R> and C::Id::template Contains<SID>) {
+                  offset += sizeof(TypeOf<R>)
+                     * (R::AllocatedPerElement ? count / R::AllocatedPerElement : 1)
+                     * (R::AllocatedPerIndirection ? indirects : 1);
+               }
+            }
+            return GetHeapFooterOffsetInner<PICK, SID>(
+               count, indirects, offset, Types<REST...>{});
+         }
+      }
+
       /// MARK: DecideHandleType                                              
       /// Inner function that picks the best possible handle type, depending  
       /// on a container's constness and type-erasedness, as well as member   
@@ -402,29 +471,13 @@ namespace Langulus::Annies::Component
       /// MARK: GetStackOffset                                                
       /// Go through all components until PICK is reached, and accumulate     
       /// the offset up to that point, to get the index in the stack tuple.   
-      template<class PICK, CT::Typelist L>
-      static constexpr auto GetStackOffsetInner(size_t& offset) {
-         return ForEachConstOr(L{}, [&offset]<class C> {
-            if constexpr (requires { typename C::Subcomponents; })
-               return GetStackOffsetInner<PICK, typename C::Subcomponents>(offset);
-            else if constexpr (CT::DerivedFrom<C, PICK>)
-               return true;
-            else if constexpr (requires { typename C::StackRequest; }) {
-               if constexpr (CT::NotVoid<typename C::StackRequest>)
-                  ++offset;
-               return No {};
-            }
-            else return No {};
-         });
-      }
-
       template<class PICK>
       static consteval size_t GetStackOffset() {
          static_assert(requires { typename PICK::StackRequest; },
             "Component data is not on the stack");
 
          size_t offset = 0;
-         GetStackOffsetInner<PICK, ComponentList>(offset);
+         Inner::GetStackOffsetInner<PICK>(offset, ComponentList{});
          return offset;
       }
       
@@ -611,32 +664,6 @@ namespace Langulus::Annies::Component
       ///   @param indirects Footer can depend on number of indirections      
       ///   @return The heap byte offset, where PICK's data resides. Relative 
       ///      to GetRawReserveEnd<SID>().                                    
-      template<class PICK, Cid SID, CT::Typelist L>
-      static constexpr auto GetHeapFooterOffsetInner(
-         [[maybe_unused]] size_t const count,
-         [[maybe_unused]] size_t const indirects,
-         size_t& offset
-      ) noexcept {
-         return ForEachConstOr(L{}, [&offset, &indirects, &count]<class C> {
-            if constexpr (requires { typename C::Subcomponents; })
-               return GetHeapFooterOffsetInner<PICK, SID, typename C::Subcomponents>(count, indirects, offset);
-            else if constexpr (CT::DerivedFrom<C, PICK>)
-               return true;
-            else if constexpr (requires { typename C::HeapRequest; }) {
-               using R = typename C::HeapRequest;
-               if constexpr (IsLocalFooterRequest<R> and C::Id::template Contains<SID>) {
-                  //if constexpr (R::AllocatedPerDimension) {
-                     offset += sizeof(TypeOf<R>)
-                        * (R::AllocatedPerElement     ? count / R::AllocatedPerElement : 1)
-                        * (R::AllocatedPerIndirection ? indirects : 1);
-                  //}
-               }
-               return No {};
-            }
-            else return No {};
-         });
-      }
-
       template<class PICK, Cid SID>
       static constexpr size_t GetHeapFooterOffset(
          [[maybe_unused]] size_t const count,
@@ -656,7 +683,7 @@ namespace Langulus::Annies::Component
          //   "Not a PerDimension request, use GetHeapFooterOffsetGlobal instead");
 
          size_t offset = 0;
-         GetHeapFooterOffsetInner<PICK, SID, ComponentList>(count, indirects, offset);
+         Inner::GetHeapFooterOffsetInner<PICK, SID>(count, indirects, offset, ComponentList{});
          return offset;
       }
 

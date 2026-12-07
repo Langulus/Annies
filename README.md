@@ -9,6 +9,10 @@ An `Any` can contain sparse/dense data, manage ownership and references, and ens
 Type-erased containers can be safely reinterpreted to their statically optimized templated equivalents, if the contained type is known at compile time. 
 Additionally, all containers utilize RTTI, managed memory, encryption (WIP), and compression (WIP). Here are some examples:
 
+`Langulus/TVerbCore.hpp` provides the verb container interface without text
+serialization. Include `Langulus/TVerb.hpp` when serializing verbs or using
+`GetOperatorToken`; it remains the aggregate header.
+
 Simple initialization:
 ```c++
 Any data = 42;                  // creates a flat container similar to TMany<int> {42}

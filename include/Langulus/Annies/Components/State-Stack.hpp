@@ -108,7 +108,12 @@ namespace Langulus::Annies::Component
       ///   @return the current unconstrained container state                 
       constexpr auto GetUnconstrainedState(this auto const& self) noexcept
       -> StateType requires HasStates {
-         StateWrapper r = self.GetStateInner();
+         return ToUnconstrainedState(self.GetStateInner());
+      }
+
+   protected:
+      static constexpr auto ToUnconstrainedState(StateWrapper r) noexcept
+      -> StateType requires HasStates {
          ForEach(StateList{}, [&r]<class S>{
             if constexpr (S::UID == Annies::State::Typed
             or            S::UID == Annies::State::Tagged
@@ -119,7 +124,6 @@ namespace Langulus::Annies::Component
          return ToAbsoluteState(r);
       }
 
-   protected:
       /// Check if container supports any of the mentioned states             
       template<Annies::State...ID>
       static consteval bool CheckStateSupport() {
@@ -173,6 +177,15 @@ namespace Langulus::Annies::Component
       /// Check if container is marked as missing past/future                 
       ///   @return true if this container is marked as missing               
       constexpr bool IsMissing(this auto const& self) noexcept requires CanBeMissing { //TODO dimensions?
+         if constexpr ((((STATES::UID == Annies::State::Past or STATES::UID == Annies::State::Future)
+                     and STATES::Static and STATES::Enable) or ...))
+            return true;
+         else
+            return HasMissingState(self.GetStateInner());
+      }
+
+   protected:
+      static constexpr bool HasMissingState(StateWrapper state) noexcept requires CanBeMissing {
          bool r = false;
          ForEachConstOr(StateList{}, [&]<class S>{
             if constexpr (S::UID == Annies::State::Past or S::UID == Annies::State::Future) {
@@ -184,7 +197,7 @@ namespace Langulus::Annies::Component
                   else return No {};
                }
                else {
-                  r |= self.GetStateInner() & S {};
+                  r |= state & S {};
                   return No {};
                }
             }
@@ -193,6 +206,7 @@ namespace Langulus::Annies::Component
          return r;
       }
 
+   public:
       /// Removes any enabled past/future missing states                      
       constexpr void ResetMissing(this auto& self) noexcept requires CanBeMissing { //TODO dimensions?
          if_available(self.DisablePast());
@@ -215,22 +229,11 @@ namespace Langulus::Annies::Component
 
             if constexpr (CanBeDisowned) {
                // Disown state component exists in the container        
-               ForEachConstOr(StateList{}, [&]<class S>{
-                  if constexpr (S::UID == Annies::State::Disowned) {
-                     if constexpr (S::Static) {
-                        if constexpr (S::Enable) {
-                           r = true;
-                           return true;
-                        }
-                        else return No{};
-                     }
-                     else {
-                        r |= self.GetStateInner() & S {};
-                        return No{};
-                     }
-                  }
-                  else return No{};
-               });
+               if constexpr (((STATES::UID == Annies::State::Disowned
+                           and STATES::Static and STATES::Enable) or ...))
+                  r = true;
+               else
+                  r = HasDisownedState(self.GetStateInner());
             }
 
             if constexpr (requires { self.GetAllocation(); }) {
@@ -266,6 +269,27 @@ namespace Langulus::Annies::Component
       }
 
    protected:
+      static constexpr bool HasDisownedState(StateWrapper state) noexcept requires CanBeDisowned {
+         bool r = false;
+         ForEachConstOr(StateList{}, [&]<class S>{
+            if constexpr (S::UID == Annies::State::Disowned) {
+               if constexpr (S::Static) {
+                  if constexpr (S::Enable) {
+                     r = true;
+                     return true;
+                  }
+                  else return No{};
+               }
+               else {
+                  r |= state & S {};
+                  return No{};
+               }
+            }
+            else return No{};
+         });
+         return r;
+      }
+
       /// MARK: Protected                                                     
       LglsComEmplacement(friend);
       LglsComRemoval(friend);

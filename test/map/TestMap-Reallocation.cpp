@@ -37,6 +37,68 @@ namespace Langulus::Annies
 #endif
 }
 
+namespace
+{
+   struct FooterTestProvider {
+      using CTTI_Component = Yup;
+      using StackProvider = Values<0>;
+      using StackRequest = uint8_t;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestFirst {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerDimension<Com::PerElement<Com::PerIndirection<uint8_t>>>;
+      using Id = Values<0>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestOtherDimension {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerDimension<Com::PerElement<uint32_t>>;
+      using Id = Values<1>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestSecond {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerDimension<Com::PerElement<uint16_t, 2>>;
+      using Id = Values<0>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestLast {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerDimension<Com::PerElement<uint8_t>>;
+      using Id = Values<0>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestNested {
+      using CTTI_Component = Yup;
+      using Subcomponents = Types<FooterTestOtherDimension, FooterTestSecond>;
+   };
+
+   struct FooterTestGroup {
+      using CTTI_Component = Yup;
+      using Subcomponents = Types<FooterTestFirst, FooterTestNested, FooterTestOtherDimension>;
+   };
+
+   struct FooterTestContainer : Com::Container<FooterTestProvider, FooterTestGroup, FooterTestLast> {
+      using Com::Container<FooterTestProvider, FooterTestGroup, FooterTestLast>::GetHeapFooterOffset;
+   };
+}
+
+TEST_CASE("Local footer offsets traverse nested components") {
+   constexpr auto first = FooterTestContainer::GetHeapFooterOffset<FooterTestFirst, 0>(8, 3);
+   constexpr auto second = FooterTestContainer::GetHeapFooterOffset<FooterTestSecond, 0>(8, 3);
+   constexpr auto last = FooterTestContainer::GetHeapFooterOffset<FooterTestLast, 0>(8, 3);
+
+   CHECK(first == 0);
+   CHECK(second == 8 * 3 * sizeof(uint8_t));
+   CHECK(last == second + 4 * sizeof(uint16_t));
+}
+
 
 /// Many distinct scoped keys and values. Scoped elements aren't movable, so  
 /// they are kept by pointer, and must outlive any map that refers to them.   

@@ -7,7 +7,7 @@
 ///                                                                           
 #pragma once
 #include "Many.hpp"
-#include "Text.hpp"
+//#include "Text.hpp"
 #include "Annies/Components/Multiprovider.hpp"
 #include "Annies/Components/Stack.hpp"
 #include "Annies/Components/Charged-Stack.hpp"
