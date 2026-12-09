@@ -28,7 +28,7 @@
 #include "Annies/States/Tracked.hpp"
 #include "Annies/States/Disowned.hpp"
 
-#include <Langulus/RTTI/MetaConst.hpp>
+#include <Langulus/PORI/MetaConst.hpp>
 
 
 namespace Langulus::Annies::Inner
@@ -202,7 +202,7 @@ namespace Langulus::Annies
       #endif
 
       /// Instantiate a reflected constant                                    
-      static Any FromConstant(RTTI::CMeta c) {
+      static Any FromConstant(CMeta c) {
          Any result;
          result.SetType(c.GetType());
          result.AllocateFresh(1);

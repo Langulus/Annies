@@ -9,14 +9,9 @@
 #include "../States/Tagged.hpp"
 #include "Langulus/IntentOf.hpp"
 #include "Langulus/Typenav.hpp"
-#include <Langulus/RTTI/MetaTag.hpp>
+#include <Langulus/PORI/MetaTag.hpp>
 #include <Langulus/CT/Tagged.hpp>
 
-
-namespace Langulus::Annies
-{
-   using TMeta = RTTI::TMeta;
-}
 
 namespace Langulus::Annies::Component
 {

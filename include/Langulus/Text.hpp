@@ -13,8 +13,8 @@
 #include <Langulus/CT/Serializer.hpp>
 #include <Langulus/CT/DefineConst.hpp>
 #include <Langulus/CT/Time.hpp>
-#include <Langulus/RTTI/MetaConst.hpp>
-#include <Langulus/RTTI/MetaVerb.hpp>
+#include <Langulus/PORI/MetaConst.hpp>
+#include <Langulus/PORI/MetaVerb.hpp>
 #include <Langulus/Utils/Byte.hpp>
 
 #include "Handle.hpp"

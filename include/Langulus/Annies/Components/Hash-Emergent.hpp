@@ -7,7 +7,7 @@
 ///                                                                           
 #pragma once
 #include "../Component.hpp"
-#include <Langulus/RTTI/MetaData.hpp>
+#include <Langulus/PORI/MetaData.hpp>
 #include <Langulus/HashOf.hpp>
 #include <vector>
 
