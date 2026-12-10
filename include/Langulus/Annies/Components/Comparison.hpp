@@ -16,7 +16,7 @@
 #include <Langulus/CT/Text.hpp>
 #include <Langulus/CT/Unfold.hpp>
 #include <Langulus/CT/Deep.hpp>
-#include <Langulus/PORI/MetaData.hpp>
+#include <Langulus/MetaData.hpp>
 
 #define LglsVerboseEnabled 0 or LANGULUS_META_VERBOSITY_MASTER_SWITCH()
 #include <Langulus/Logger/ToggleVerbose.hpp>

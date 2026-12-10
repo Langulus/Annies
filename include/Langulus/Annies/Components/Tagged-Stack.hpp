@@ -9,7 +9,7 @@
 #include "../States/Tagged.hpp"
 #include "Langulus/IntentOf.hpp"
 #include "Langulus/Typenav.hpp"
-#include <Langulus/PORI/MetaTag.hpp>
+#include <Langulus/MetaTag.hpp>
 #include <Langulus/CT/Tagged.hpp>
 
 

@@ -17,7 +17,7 @@ endif()
 # Build and install Annies library												
 add_langulus_library(LangulusAnnies
    SOURCES  $<TARGET_OBJECTS:LangulusLogger>
-            $<TARGET_OBJECTS:LangulusPORI>
+            $<TARGET_OBJECTS:LangulusReflection>
             $<TARGET_OBJECTS:LangulusFractalloc>
             $<TARGET_OBJECTS:LangulusPercist>
             source/Many.cpp
