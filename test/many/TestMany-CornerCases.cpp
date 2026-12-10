@@ -11,6 +11,69 @@
 #include <array>
 
 
+TEST_CASE("Deepening heterogeneous insertions preserves only meaningful existing content") {
+   const auto checkValues = [](Many const& values, size_t offset) {
+      REQUIRE(values.IsDeep());
+      REQUIRE(values.GetCount() == offset + 3);
+      REQUIRE(values.AsAt<Many>(offset).As<int>() == 42);
+      REQUIRE(values.AsAt<Many>(offset + 1).As<char>() == 'x');
+      REQUIRE(values.AsAt<Many>(offset + 2).As<Text>() == "text");
+   };
+
+   SUBCASE("Constructing a heterogeneous container") {
+      Many values {42, 'x', Text {"text"}};
+      checkValues(values, 0);
+   }
+
+   SUBCASE("Inserting into an empty reserved container") {
+      Many values = Many::Typed(MetaOf<int>());
+      values.Reserve(4);
+      REQUIRE(values.Insert(42, 'x', Text {"text"}) == 3);
+      checkValues(values, 0);
+   }
+
+   SUBCASE("Inserting at a position in an empty container") {
+      Many values;
+      REQUIRE(values.InsertAt(Index::Front, 42, 'x', Text {"text"}) == 3);
+      checkValues(values, 0);
+   }
+
+   SUBCASE("Inserting into a populated container") {
+      Many values {7};
+      REQUIRE(values.Insert(42, 'x', Text {"text"}) == 3);
+      REQUIRE(values.AsAt<Many>(0).As<int>() == 7);
+      checkValues(values, 1);
+   }
+
+   SUBCASE("Inserting one incompatible value into a populated container") {
+      Many values {7};
+      REQUIRE(values.Insert('x') == 1);
+      REQUIRE(values.GetCount() == 2);
+      REQUIRE(values.AsAt<Many>(0).As<int>() == 7);
+      REQUIRE(values.AsAt<Many>(1).As<char>() == 'x');
+   }
+
+   SUBCASE("Inserting into an empty missing container") {
+      Many values = Many::Past();
+      values.SetType<int>();
+      values.Reserve(4);
+      REQUIRE(values.Insert(42, 'x', Text {"text"}) == 3);
+      REQUIRE(values.AsAt<Many>(0).IsPast());
+      REQUIRE(values.AsAt<Many>(0).IsEmpty());
+      REQUIRE(values.AsAt<Many>(0).IsExact<int>());
+      checkValues(values, 1);
+   }
+
+   SUBCASE("Inserting an explicit empty element") {
+      Many values {Piecewise, Many {}, 42, 'x', Text {"text"}};
+      REQUIRE(values.AsAt<Many>(0).IsDeep());
+      REQUIRE(values.AsAt<Many>(0).AsAt<Many>(0).IsEmpty());
+      checkValues(values, 1);
+   }
+
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
+
 SCENARIO("Inserting reflected arrays as values") {
    using Vector = std::array<int, 3>;
    static_assert(CT::Array<Vector> and not CT::BoundedArray<Vector>);

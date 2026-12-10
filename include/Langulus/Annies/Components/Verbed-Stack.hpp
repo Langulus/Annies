@@ -9,7 +9,7 @@
 #include "../States/Verbed.hpp"
 #include "Langulus/IntentOf.hpp"
 #include "Langulus/Typenav.hpp"
-#include <Langulus/RTTI/MetaVerb.hpp>
+#include <Langulus/MetaVerb.hpp>
 #include <Langulus/CT/Charged.hpp>
 #include <Langulus/CT/DefineVerb.hpp>
 #include <Langulus/CT/Verbed.hpp>

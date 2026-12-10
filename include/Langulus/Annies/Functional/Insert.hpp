@@ -1028,18 +1028,21 @@ namespace Langulus::Annies::Component
             else return 0;
          }();
          C deepened;
-         deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
+         if (self.IsEmpty()) {
+            if (self.IsValid())
+               deepened.Insert(DT {Langulus::Absorb, Refer(self)});
+            self.Reset();
+         }
+         else
+            deepened.Insert(DT {Langulus::Absorb, Abandon {self}});
          deepened.Insert(DT {Langulus::Piecewise, LglsFwd(a1)});
         (deepened.Insert(DT {Langulus::Piecewise, LglsFwd(an)}), ...);
 
-         /*C deepened {Langulus::Piecewise, DT {Langulus::Absorb, Abandon {self}},
-                                          DT {Langulus::Piecewise, LglsFwd(a1)},
-                                          DT {Langulus::Piecewise, LglsFwd(an)}...};*/
          new (&self) C {Langulus::Absorb, Abandon{deepened}};
          if constexpr (requires { self.SetTarget(keepTarget); })
             self.SetTarget(keepTarget);
          if_available(self.SetHashInner(0));
-         return 2 + sizeof...(an);
+         return 1 + sizeof...(an);
       }
       else {
          LglsError("Can't deepen to incorporate differently typed arguments");

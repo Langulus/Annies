@@ -28,7 +28,7 @@
 #include "Annies/States/Tracked.hpp"
 #include "Annies/States/Disowned.hpp"
 
-#include <Langulus/RTTI/MetaConst.hpp>
+#include <Langulus/MetaConst.hpp>
 
 
 namespace Langulus::Annies::Inner
