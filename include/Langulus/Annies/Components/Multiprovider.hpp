@@ -120,34 +120,6 @@ namespace Langulus::Annies::Component
          return self.C::GetRawVoid();
       }
 
-      /// Get pointer to the first element for the given dimension.           
-      /// This is a lower-level routine that does only sparseness checking.   
-      /// No conversion or copying occurs, only pointer arithmetic.           
-      ///   @attention no type-safety                                         
-      ///   @attention assumes the container is typed                         
-      ///   @attention assumes the container has valid memory                 
-      ///   @tparam AS the type of data we're accessing - use void to use the 
-      ///      type of the container, if statically typed                     
-      ///   @tparam SID can be used to access specific dimension              
-      ///   @return pointer to the first element of the desired dimension     
-      /*template<class AS = void, Cid SID = 0>
-      auto* Get(this auto&& self) assumptious {
-         using C = typename Subcomponents::template At<SID>;
-         return self.C::template Get<AS>();
-      }*/
-
-      /// Get first element as a handle, or any desired wrapping type.        
-      /// Conversion or copying may occur, depending on type.                 
-      ///   @attention will throw if incompatible type is provided            
-      ///   @tparam AS the type we're wrapping in                             
-      ///   @tparam SID can be used to access specific dimension              
-      ///   @return the element, as a reference if possible                   
-      /*template<CT::NotVoid AS, Cid SID = 0>
-      decltype(auto) As(this auto&& self) {
-         using C = typename Subcomponents::template At<SID>;
-         return self.C::template As<AS>();
-      }*/
-
       /// A safe way to get the first sparse entry after being resolved to    
       /// the most concrete type. Available only if container has DeepType.   
       ///   @return the most concrete representation of the first item        

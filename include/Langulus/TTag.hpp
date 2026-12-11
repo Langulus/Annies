@@ -224,6 +224,14 @@ namespace Langulus::Annies::Component
             result.SetState(states); \
             return result; \
          } \
+         template<class...ST, CT::Text...TT> \
+         static T Past(TT&&...tokens) { \
+            return T {Langulus::Absorb, Many::Past<ST...>(LglsFwd(tokens)...)}; \
+         } \
+         template<class...ST, CT::Text...TT> \
+         static T Future(TT&&...tokens) { \
+            return T {Langulus::Absorb, Many::Future<ST...>(LglsFwd(tokens)...)}; \
+         } \
       }; \
    }
 

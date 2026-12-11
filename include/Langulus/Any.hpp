@@ -163,43 +163,59 @@ namespace Langulus::Annies
          return result;
       }
 
-      #if LANGULUS_FEATURE(MANAGED_REFLECTION)
-         /// Make a container with a missing past state and optional filter   
-         /// at runtime, using reflected token                                
-         ///   @param tokens... reflected tokens (only last one is used)      
-         ///   @return a container marked as missing past with chosen filters 
-         template<CT::Text...T>
-         static Any Past(T&&...tokens) {
-            Any result;
-            result.EnablePast();
-            if constexpr (sizeof...(tokens)) {
+      /// Make a container with a missing past state and optional filter      
+      /// at runtime, using reflected token                                   
+      ///   @param tokens... reflected tokens (only last one is used)         
+      ///   @return a container marked as missing past with chosen filters    
+      template<class...ST, CT::Text...T>
+      static Any Past(T&&...tokens) {
+         static_assert(sizeof...(ST) + sizeof...(T) == 1,
+            "Use Many to contain more than one filter");
+
+         Any result;
+         result.EnablePast();
+         ((result = MetaOf<ST>()), ...);
+         
+         if constexpr (sizeof...(tokens)) {
+            #if LANGULUS_FEATURE(MANAGED_REFLECTION)
                auto push = [&result](RTTI::DefinitionData const* meta) {
                   LglsAssert(meta, "Missing meta for past filter");
                   result = DMeta {meta};
                };
                (push(RTTI::Registry::GetMetaDataByToken(tokens)), ...);
-            }
-            return result;
+            #else
+               LglsError("Adding filters by token is possible only when managed reflection is enabled");
+            #endif
          }
+         return result;
+      }
 
-         /// Make a container with a missing future state and optional filter 
-         /// at runtime, using reflected tokens                               
-         ///   @param tokens... reflected tokens (only last one is used)      
-         ///   @return container marked as missing future with chosen filters 
-         template<CT::Text...T>
-         static Any Future(T&&...tokens) {
-            Any result;
-            result.EnableFuture();
-            if constexpr (sizeof...(tokens)) {
+      /// Make a container with a missing future state and optional filter    
+      /// at runtime, using reflected tokens                                  
+      ///   @param tokens... reflected tokens (only last one is used)         
+      ///   @return container marked as missing future with chosen filters    
+      template<class...ST, CT::Text...T>
+      static Any Future(T&&...tokens) {
+         static_assert(sizeof...(ST) + sizeof...(T) == 1,
+            "Use Many to contain more than one filter");
+
+         Any result;
+         result.EnableFuture();
+         ((result = MetaOf<ST>()), ...);
+
+         if constexpr (sizeof...(tokens)) {
+            #if LANGULUS_FEATURE(MANAGED_REFLECTION)
                auto push = [&result](RTTI::DefinitionData const* meta) {
                   LglsAssert(meta, "Missing meta for future filter");
                   result = DMeta {meta};
                };
                (push(RTTI::Registry::GetMetaDataByToken(tokens)), ...);
-            }
-            return result;
+            #else
+               LglsError("Adding filters by token is possible only when managed reflection is enabled");
+            #endif
          }
-      #endif
+         return result;
+      }
 
       /// Instantiate a reflected constant                                    
       static Any FromConstant(RTTI::CMeta c) {

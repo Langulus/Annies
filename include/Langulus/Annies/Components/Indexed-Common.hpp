@@ -31,8 +31,6 @@ namespace Langulus::Annies::Component
 
       static constexpr bool Shared = sizeof...(SHARED) > 0;
       static constexpr int  ComponentPrecedence = 0;
-      /*template<Cid SID>
-      static constexpr bool Relevant = Id::template Contains<SID>;*/
 
    protected:
       template<CT::Container C>
@@ -84,7 +82,7 @@ namespace Langulus::Annies::Component
       ///   @tparam SID can be used to access specific dimension              
       ///   @param idx the index                                              
       ///   @return pointer to the chosen element                             
-      template<class AS = void, Cid SID = ID, CT::Container C>// requires Relevant<SID>
+      template<class AS = void, Cid SID = ID, CT::Container C>
       auto* GetAt(this C&& self, CT::Index auto&& idx) assumptious {
          static_assert(not CT::Handle<AS>,    "AS can't be a handle");
          static_assert(not CT::Reference<AS>, "Strip references first");
@@ -184,7 +182,7 @@ namespace Langulus::Annies::Component
       ///      irrelevant if AS is a handle.                                  
       ///   @param idx the index                                              
       ///   @return the element, as a reference if possible                   
-      template<CT::NotVoid AS, Cid SID = ID, CT::Container C>// requires Relevant<SID>
+      template<CT::NotVoid AS, Cid SID = ID, CT::Container C>
       decltype(auto) AsAt(this C&& self, CT::Index auto&& idx) {
          static_assert(not CT::Reference<AS>, "Strip references first");
 
@@ -251,7 +249,7 @@ namespace Langulus::Annies::Component
       /// Get Nth element after being resolved to the most concrete type.     
       ///   @param idx the index                                              
       ///   @return the most concrete representation of the first item        
-      template<Cid SID = ID, CT::Container C>// requires (Relevant<SID>)
+      template<Cid SID = ID, CT::Container C>
       auto GetResolvedAt(this C&& self, CT::Index auto&& idx) -> RTTI::Block {
          if (self.IsEmpty())
             return {};
@@ -265,41 +263,6 @@ namespace Langulus::Annies::Component
          return h.GetResolved();
       }
       
-       /*{
-         if (self.IsEmpty())
-            return {};
-
-         if constexpr (CT::TypeErased<C>) {
-            const auto T = self.template GetType<SID>();
-            HandleDisowned h {Slice<SID>, self};
-            h += self.SimplifyIndex(idx);
-            if (not T.IsSparse())
-               return h;
-      
-            const auto resolver = T.GetResolver();
-            if (resolver)
-               return resolver(h.GetDense().GetRaw());
-            else
-               return h.GetDense();
-
-         }
-         else {
-            using T = TypeOf<C, SID>;
-            if constexpr (CT::Dense<T>) {
-               HandleDisowned h {Slice<SID>, self};
-               h += self.SimplifyIndex(idx);
-               return h;
-            }
-            else {
-               auto& dense_item = DenseCast(ThisCom::template GetAt<T>(idx));
-               if constexpr (CT::Resolvable<Decay<T>>)
-                  return dense_item.GetResolved();
-               else
-                  return {Stackwise, MetaDataOf<Decay<T>>(), &dense_item};
-            }
-         }
-      }*/
-
       /// Get Nth element, removing 'count' indirections                      
       ///   @attention throws if type is incomplete and origin was reached    
       ///   @tparam SID can be used to access specific dimension              
@@ -308,7 +271,7 @@ namespace Langulus::Annies::Component
       ///   @param idx the index                                              
       ///   @param count how many levels of indirection to remove?            
       ///   @return the dense first element for chosen dimension              
-      template<Cid SID = ID, CT::Container C>// requires (Relevant<SID>)
+      template<Cid SID = ID, CT::Container C>
       auto GetDenseAt(this C&& self, CT::Index auto&& idx, size_t count = -1) -> RTTI::Block {
          if (self.IsEmpty())
             return {};
@@ -321,44 +284,6 @@ namespace Langulus::Annies::Component
          h += self.SimplifyIndex(idx);
          return h.GetDense(count);
       }
-      
-      /* -> HandleDisowned {
-         if (self.IsEmpty())
-            return {};
-
-         HandleDisowned h {Slice<SID>, self};
-         h += self.SimplifyIndex(idx);
-         auto T = h.GetType();
-         if (not T.IsSparse() or count <= 0)
-            return h;
-
-         // Check if origin type is complete before attempting anything    
-         if (count >= T.GetIndirections()) {
-            LglsAssert((bool) T.GetOrigin(),
-               "Trying to interface incomplete data `", T,
-               "` as dense"
-            );
-         }
-
-         void* src = h.GetRaw();//DecvqAllCast(h.GetRaw());
-         while (count and T.IsSparse()) {
-            auto nextT = T.GetDeptr();
-            if (nextT.IsSparse()) {
-               // Pointer T -> Pointer nextT                               
-               T.GetDereffer()(src, &src);
-            }
-            else {
-               // Pointer T -> Dense nextT                                 
-               return {Stackwise, nextT, UnpackPointer(T, nextT, src)};
-            }
-
-            T = nextT;
-            --count;
-         }
-         
-         LglsError("Should never be reached");
-         return {};
-      }*/
    };
 }
 
