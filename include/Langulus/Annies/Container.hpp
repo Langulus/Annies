@@ -15,6 +15,7 @@
 #include <Langulus/CT/Bool.hpp>
 #include <Langulus/CT/Deep.hpp>
 #include <Langulus/CT/NullTerminated.hpp>
+#include <Langulus/CT/ReflectAs.hpp>
 #include <concepts>
 #include <memory>
 

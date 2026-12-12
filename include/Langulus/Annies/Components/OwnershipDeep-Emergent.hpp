@@ -15,11 +15,6 @@
 #include <Langulus/CT/Destroyable.hpp>
 
 
-namespace Langulus::Annies
-{
-   using DMeta = RTTI::DMeta;
-}
-
 namespace Langulus::Annies::Component
 {
    ///                                                                        

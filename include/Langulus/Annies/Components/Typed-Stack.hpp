@@ -16,11 +16,6 @@
 #include <Langulus/CT/Executable.hpp>
 
 
-namespace Langulus::Annies
-{
-   using DMeta = RTTI::DMeta;
-}
-
 namespace Langulus::Annies::Component
 {
    ///                                                                        

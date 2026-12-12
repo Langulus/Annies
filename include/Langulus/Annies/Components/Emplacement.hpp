@@ -14,11 +14,6 @@
 #include <Langulus/Allocator.hpp>
 
 
-namespace Langulus::Annies
-{
-   using DMeta = RTTI::DMeta;
-}
-
 namespace Langulus::Annies::Component
 {
    enum class AllocationStrategy {
