@@ -6,6 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
+#include <algorithm>
 #include <Langulus/CT/Text.hpp>
 #include <Langulus/CT/Files.hpp>
 #include <Langulus/CT/Number.hpp>
@@ -268,9 +269,8 @@ namespace Langulus::Annies
       
       /// Create text from a number                                           
       ///   @param number the number to stringify                             
-      ///   @param precision number of digits after the floating point, use   
-      ///      0 for no truncation. Will produce scientific notation for too  
-      ///      big or too small numbers                                       
+      ///   @param precision maximum fractional digits in the significand.
+      ///      Use 0 for the shortest round-trippable representation.
       ///   @return the text                                                  
       template<CT::BuiltinNumber T> requires CT::NoIntent<T>
       static Text FromNumber(T&& number, int precision = 0) {
@@ -286,57 +286,30 @@ namespace Langulus::Annies
             );
             LglsAssert(errorCode == ::std::errc(), "std::to_chars failure");
 
-            // Find the dot                                             
-            auto dot = temp;
-            while (dot < lastChar and *dot != '.')
-               ++dot;
-
-            if (dot == lastChar) {
-               // There is no dot...                                    
-               const auto c = static_cast<CountType>(lastChar - temp);
-               result.AllocateFresh(c /*result.RequestHeap(c)*/);
-               memcpy(result.GetHeapInner(), temp, c);
-               result.SetCountInner(c);
-               result.ResetHash();
-               return result;
-            }
-
-            // Truncate or just remove all trailing zeroes back to dot  
-            --lastChar;
             bool approximate = false;
+            if (precision > 0) {
+               auto exponent = ::std::find(temp, lastChar, 'e');
+               auto dot = ::std::find(temp, exponent, '.');
+               if (dot != exponent and exponent - dot - 1 > precision) {
+                  const auto format = exponent == lastChar
+                     ? ::std::chars_format::fixed : ::std::chars_format::scientific;
+                  const auto rounded = ::std::to_chars(temp, temp + size, number, format, precision);
+                  LglsAssert(rounded.ec == ::std::errc(), "std::to_chars failure");
+                  lastChar = rounded.ptr;
+                  exponent = ::std::find(temp, lastChar, 'e');
+                  dot = ::std::find(temp, exponent, '.');
 
-            while (lastChar >= dot) {
-               // If last digit is zero/dot directly skip it            
-               if (*lastChar == '.' or *lastChar == '0') {
-                  --lastChar;
-                  continue;
+                  auto endOfMantissa = exponent;
+                  while (endOfMantissa > dot + 1 and endOfMantissa[-1] == '0')
+                     --endOfMantissa;
+                  if (endOfMantissa == dot + 1)
+                     --endOfMantissa;
+                  memmove(endOfMantissa, exponent, lastChar - exponent);
+                  lastChar = endOfMantissa + (lastChar - exponent);
+                  approximate = true;
                }
-
-               if (precision) {
-                  // We can truncate even more                          
-                  if (lastChar > dot + precision) {
-                     if (lastChar == dot + precision + 1 and *lastChar > '4') {
-                        // Round up                                     
-                        while (*lastChar == '9') {
-                           // Propagate up until <9 or .                
-                           --lastChar;
-                        }
-
-                        if (*lastChar == '.')
-                           ++(*(--lastChar));
-                        else
-                           ++(*lastChar);
-                     }
-                     else --lastChar;
-
-                     approximate = true;
-                     continue;
-                  }
-               }
-               break;
             }
 
-            ++lastChar;
             const auto c = static_cast<CountType>(lastChar - temp);
             if (approximate) {
                // We've truncated the number, so prepend a '~' symbol   

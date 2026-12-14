@@ -802,37 +802,42 @@ namespace Langulus::Annies
    ///   @return the number of removed trait entries                          
    template<CT::DefineTag T, bool EMPTY_TOO>
    size_t Neat::RemoveTag() {
-      const auto filter = MetaTagOf<T>();
-      const auto found = GetTagsInner().Find(filter);
-      if (not found)
+      auto& tags = GetTagsInner();
+      if (tags.IsEmpty())
          return 0;
 
+      const auto filter = MetaTagOf<T>();
+      auto found = tags.Find(filter);
+      if (not found)
+         return 0;
+      if (tags.IsDisowned() or tags.GetUses() != 1) {
+         tags.BranchOut(tags.GetCount());
+         found = tags.Find(filter);
+      }
+
+      auto& entries = *found.GetValHandle();
       if constexpr (EMPTY_TOO) {
          // Remove everything                                           
-         const auto count = found.mValue->GetCount();
-         GetTagsInner().Erase(found);
+         const auto count = entries.GetCount();
+         tags.Erase(found);
          return count;
       }
+      else {
+         if (entries and (entries.IsDisowned() or entries.GetUses() != 1))
+            entries.BranchOut(entries.GetCount());
 
-      /*if (mTags.GetKeys().GetUses() > 1
-      or  mTags.GetVals().GetUses() > 1) {
-         // mTags is used from multiple locations, and we must          
-         // branch out this particular instance before modifying it     //TODO do we?
-         found = mTags.BranchOut().Find(filter);
-      }*/
+         size_t count = 0;
+         for (auto data : KeepIterator(entries)) {
+            if (not *data)
+               continue;
 
-      size_t count = 0;
-      for (auto data : KeepIterator(*found.mValue)) {
-         if (not *data)
-            continue;
+            data = entries.Erase(data);
+            ++count;
+         }
 
-         // Remove only matching trait entries which aren't empty       
-         data = found.mValue->Erase(data);
-         ++count;
+         if (not entries)
+            tags.Erase(found);
+         return count;
       }
-
-      if (not *found.mValue)
-         GetTagsInner().Erase(found);
-      return count;
    }
 }

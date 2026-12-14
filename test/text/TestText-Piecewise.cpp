@@ -8,6 +8,13 @@
 #include "TestTextCommon.hpp"
 
 
+TEST_CASE("Real stringification rounds the significand without changing the exponent") {
+   CHECK(Text::FromNumber(9.999, 2) == "~10");
+   CHECK(Text::FromNumber(1.23456e20, 2) == "~1.23e+20");
+   CHECK(Text::FromNumber(1.23456e20) == "1.23456e+20");
+   CHECK(Text::FromNumber(1.25, 2) == "1.25");
+}
+
 TEST_CASE_TEMPLATE("Test piecewise-constructed Text", TestType
    // Elements are not allocated by the memory manager                  
    , Types<Text, ScopedElement<Text>>
