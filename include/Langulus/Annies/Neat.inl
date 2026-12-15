@@ -819,7 +819,7 @@ namespace Langulus::Annies
       if constexpr (EMPTY_TOO) {
          // Remove everything                                           
          const auto count = entries.GetCount();
-         tags.Erase(found);
+         (void) tags.Erase(found);
          return count;
       }
       else {
