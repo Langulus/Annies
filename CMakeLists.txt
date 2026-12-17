@@ -12,7 +12,6 @@ if (PROJECT_IS_TOP_LEVEL OR NOT LANGULUS)
    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
    include(LangulusUtilities.cmake)
    fetch_langulus_module(Fractalloc GIT_TAG wip)
-   fetch_langulus_module(Percist GIT_TAG wip)
 endif()
 
 # Build and install Annies library												
@@ -22,7 +21,7 @@ add_langulus_component(LangulusAnnies
             source/Recipe.cpp
             source/Neat.cpp
    INCLUDE_DIRECTORIES include
-   COMPONENTS LangulusFractalloc LangulusPercist
+   COMPONENTS LangulusFractalloc
 )
 
 if(LANGULUS_OPTION_TESTING)
