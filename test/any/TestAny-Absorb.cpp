@@ -41,10 +41,6 @@ namespace Langulus::Annies
 
 
 TEST_CASE_TEMPLATE("Test absorb-constructed Any/TAny", TestType
-   , Types<TAny<Any>,    ScopedElement<Any>>
-
-   , Types<Any, ScopedElementPacked<pptr8>>
-
    // Elements are not allocated by the memory manager                  
    , Types<Any, ScopedElement<Text>>
    , Types<Any, ScopedElement<int>>
@@ -66,6 +62,7 @@ TEST_CASE_TEMPLATE("Test absorb-constructed Any/TAny", TestType
 
    , Types<TAny<Text>,   ScopedElement<Text>>
    , Types<TAny<int>,    ScopedElement<int>>
+   , Types<TAny<Any>,    ScopedElement<Any>>
    , Types<TAny<RT>,     ScopedElement<RT>>
    , Types<TAny<char>,   ScopedElement<char>>
    
@@ -120,6 +117,7 @@ TEST_CASE_TEMPLATE("Test absorb-constructed Any/TAny", TestType
    , Types<TAny<char**>, ScopedElement<char**, true>>
 
    // Packed pointers                                                   
+   , Types<Any, ScopedElementPacked<pptr8>>
    , Types<Any, ScopedElementPacked<pptr16>>
    , Types<Any, ScopedElementPacked<pptr32>>
 

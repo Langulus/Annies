@@ -39,13 +39,10 @@ namespace Langulus::Annies
 
 
 TEST_CASE_TEMPLATE("Test piecewise-constructed Any/TAny", TestType
-   , Types<TAny<Any>,    ScopedElement<Any>>
-
-   , Types<Any, ScopedElement<Any>>
-
    // Elements are not allocated by the memory manager                  
    , Types<Any, ScopedElement<Text>>
    , Types<Any, ScopedElement<int>>
+   , Types<Any, ScopedElement<Any>>
    , Types<Any, ScopedElement<RT>>
    , Types<Any, ScopedElement<char>>
                 
@@ -63,6 +60,7 @@ TEST_CASE_TEMPLATE("Test piecewise-constructed Any/TAny", TestType
 
    , Types<TAny<Text>,   ScopedElement<Text>>
    , Types<TAny<int>,    ScopedElement<int>>
+   , Types<TAny<Any>,    ScopedElement<Any>>
    , Types<TAny<RT>,     ScopedElement<RT>>
    , Types<TAny<char>,   ScopedElement<char>>
                          
