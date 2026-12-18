@@ -103,6 +103,17 @@ namespace Langulus::Annies::Component
       IndexedComposite = 4
    };
 
+   template<class T>
+   consteval bool CheckIndexing(IndexingStyle style) {
+      if constexpr (CT::Container<T>) {
+         if constexpr (requires { ShedDeref<T>::Indexed; })
+            return ShedDeref<T>::Indexed == style;
+         else
+            return false;
+      }
+      else return false;
+   }
+
    constexpr unsigned WeakOwnership   = OnAssign;
    constexpr unsigned StrongOwnership = OnCreateAndDestroy | OnAssign;
 
@@ -134,6 +145,8 @@ namespace Langulus::Annies::Component
 
 namespace Langulus::CT
 {
+   namespace AnnCom = ::Langulus::Annies::Component;
+
    /// Check if listed types are multidimensional containers                  
    template<class...T>
    concept Multidimensional = Container<T...>
@@ -149,7 +162,7 @@ namespace Langulus::CT
    /// and then automatically dereferenced on destruction                     
    template<class...T>
    concept OwnedStrong = Container<T...>
-       and (((ShedDeref<T>::Owned & Annies::Component::StrongOwnership) == Annies::Component::StrongOwnership) and ...);
+       and (((ShedDeref<T>::Owned & AnnCom::StrongOwnership) == AnnCom::StrongOwnership) and ...);
    
    /// Check if listed types are containers with any kind of OwnershipDeep    
    /// component                                                              
@@ -161,15 +174,15 @@ namespace Langulus::CT
    /// and then automatically dereferenced on destruction                     
    template<class...T>
    concept OwnedDeepStrong = Container<T...>
-       and (((ShedDeref<T>::OwnedDeep & Annies::Component::StrongOwnership) == Annies::Component::StrongOwnership) and ...);
+       and (((ShedDeref<T>::OwnedDeep & AnnCom::StrongOwnership) == AnnCom::StrongOwnership) and ...);
 
    /// Check if two containers/elements have the same dimensions              
    template<class LHS, class RHS>
    concept CompatibleDimensions =
            (/*Container<LHS, RHS> and*/ not Multidimensional<LHS> and not Multidimensional<RHS>)
-        or (Container<LHS, RHS> and Same<Annies::Component::Dimensions<LHS>, Annies::Component::Dimensions<RHS>>)
-        or (Container<LHS> and not Container<RHS> and Same<Annies::Component::Dimensions<LHS>, Values<Annies::Cid(0)>>) //TODO is it needed?
-        or (Container<RHS> and not Container<LHS> and Same<Annies::Component::Dimensions<RHS>, Values<Annies::Cid(0)>>);//TODO is it needed?
+        or (Container<LHS, RHS> and Same<AnnCom::Dimensions<LHS>, AnnCom::Dimensions<RHS>>)
+        or (Container<LHS> and not Container<RHS> and Same<AnnCom::Dimensions<LHS>, Values<Annies::Cid(0)>>) //TODO is it needed?
+        or (Container<RHS> and not Container<LHS> and Same<AnnCom::Dimensions<RHS>, Values<Annies::Cid(0)>>);//TODO is it needed?
 
    /// Check if listed types are containers with any kind of heap memory      
    template<class...T>
@@ -237,22 +250,22 @@ namespace Langulus::CT
    /// Check if listed types are containers, and are indexed                  
    template<class...T>
    concept Indexed = Container<T...>
-       and ((ShedDeref<T>::Indexed != Annies::Component::IndexingStyle::NotIndexed) and ...);
+       and ((not AnnCom::CheckIndexing<T>(AnnCom::IndexingStyle::NotIndexed)) and ...);
 
    /// Check if listed types are containers, and are linearly indexed         
    template<class...T>
    concept IndexedLinearly = Container<T...>
-      and ((ContainsOne<T> or ShedDeref<T>::Indexed == Annies::Component::IndexingStyle::IndexedLinearly) and ...);
+      and ((ContainsOne<T> or AnnCom::CheckIndexing<T>(AnnCom::IndexingStyle::IndexedLinearly)) and ...);
 
    /// Check if listed types are containers, and are hash table indexed       
    template<class...T>
    concept IndexedHashTable = Container<T...>
-      and ((ShedDeref<T>::Indexed == Annies::Component::IndexingStyle::IndexedHashTable) and ...);
+      and (AnnCom::CheckIndexing<T>(AnnCom::IndexingStyle::IndexedHashTable) and ...);
 
    /// Check if listed types are containers, and are coverage table indexed   
    template<class...T>
    concept IndexedCoverage = Container<T...>
-      and ((ShedDeref<T>::Indexed == Annies::Component::IndexingStyle::IndexedCoverage) and ...);
+      and (AnnCom::CheckIndexing<T>(AnnCom::IndexingStyle::IndexedCoverage) and ...);
 
    /// Check if listed types are containers, and are any-table indexed        
    template<class...T>
@@ -261,7 +274,7 @@ namespace Langulus::CT
    /// Check if listed types are containers, and are composite indexed        
    template<class...T>
    concept IndexedComposite = Container<T...>
-      and ((ShedDeref<T>::Indexed == Annies::Component::IndexingStyle::IndexedComposite) and ...);
+      and (AnnCom::CheckIndexing<T>(AnnCom::IndexingStyle::IndexedComposite) and ...);
 
    /// Makes sure T is a heap entry declaration (for internal use)            
    template<class T>
@@ -847,33 +860,6 @@ namespace Langulus::Annies
          else
             return false;
       }
-
-      /// std::tuple default-initializes variables to zero, so I use this     
-      /// wrapper to get back to the biblically accurate behavior             
-      //TODO no longer required with the custom tuple implementation :) delete this after tests pass
-      /*template<class T>
-      struct StackVariable {
-         T value;
-
-         /// Default initialization shouldn't initialize anything, but also   
-         /// completely fail if T is a reference type.                        
-         constexpr StackVariable() noexcept requires CT::NotReference<T> {};
-
-         /// Initializing a reference                                         
-         constexpr StackVariable(T& v) noexcept requires CT::Reference<T>
-            : value {v} {}
-
-         /// Constructs directly if possible                                  
-         constexpr StackVariable(auto&& v) noexcept
-         requires (    requires { T{LglsFwd(v)}; } and CT::NotReference<T>)
-            : value {LglsFwd(v)} {}
-
-         /// Strips intents before constructing in case first attempt         
-         /// fails. Useful for primitive types that don't support intents.    
-         constexpr StackVariable(auto&& v) noexcept
-         requires (not requires { T{LglsFwd(v)}; } and CT::NotReference<T>)
-            : value {LglsFwd(DeintCast(v))} {}
-      };*/
       
       /// Go through all components and accumulate their stack requests into  
       /// a type list                                                         

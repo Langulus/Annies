@@ -192,7 +192,7 @@ namespace Langulus::Annies::Component
       constexpr bool CheckIfTypesAreCompatible(this auto const& self, C const& other) {
          if constexpr (TypeErased or CT::TypeErased<C>) {
             auto t1 = ThisCom::GetTypeInner();
-            if (t1 /*and t2*/) {
+            if (t1) {
                auto t2 = other.template GetType<SID>();
                if (not TypeErased or self.IsTypeConstrained()) {
                   // Throw because LHS type can never change            
@@ -201,8 +201,6 @@ namespace Langulus::Annies::Component
                   return true;
                }
                else return t1.IsSame(t2);
-               /*LglsAssert(t1.IsSame(t2), "Type mismatch", ": ",
-                  t1, " is not similar to ", t2, " (dimension #", SID, ")");*/
             }
             else return true;
          }
@@ -413,20 +411,6 @@ namespace Langulus::Annies::Component
          return self.CastsTo(MetaDataOf<TO>(), count, binary_compatible, advanced);
       }
 
-      /// Dereference the first element inside the container                  
-      /*constexpr decltype(auto) operator * (this auto&& self) assumptious
-      requires (not TypeErased) {
-         LglsAssumeDev(not self.IsEmpty(), "Container is empty");
-         return *self.GetRaw();
-      }
-
-      /// Access the first element inside the container                       
-      constexpr auto* operator -> (this auto&& self) assumptious
-      requires (not TypeErased and ::std::is_class_v<Decay<TYPE>>) {
-         LglsAssumeDev(not self.IsEmpty(), "Container is empty");
-         return &DenseCast(self.GetRaw());
-      }*/
-
       /// Set the contained data type if possible.                            
       /// This is still used if statically typed - checks if types are        
       /// compatible in constructors and assigners.                           
@@ -569,14 +553,7 @@ namespace Langulus::Annies::Component
       /// Get the contained type (inner)                                      
       template<Cid SID = ID>
       constexpr auto& GetTypeInner(this auto&& self) noexcept {
-         auto& member = self.template AccessStack<TypedStack>();
-         //if constexpr (not TypeErased) {
-            // Statically typed containers generally don't use the      
-            // stack member - it's there only for binary compatiblity.  
-            // Set the member only if really, REALLY need by reference. //TODO WRONG - all TMany get reflected as TypeErased Many when contained!
-            //DecvqAllCast(member) = MetaDataOf<TYPE>();
-         //}
-         return (member);
+         return self.template AccessStack<TypedStack>();
       }
 
       /// Set the contained type (inner)                                      

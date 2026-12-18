@@ -7,7 +7,6 @@
 ///                                                                           
 #pragma once
 #include <Langulus/Neat.hpp>
-//#include <Langulus/Recipe.hpp>
 
 
 namespace Langulus
@@ -26,7 +25,6 @@ namespace Langulus
       using CTTI_ReflectAs     = void;
       using CTTI_Abstract      = Yup;
       using CTTI_Unallocatable = Yup;
-      //using CTTI_Intent        = Yup;
 
       Describe() = delete("Contained reference needs to be specified");
       constexpr Describe(const Describe&) noexcept = default;

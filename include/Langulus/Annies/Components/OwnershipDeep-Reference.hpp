@@ -37,10 +37,7 @@ namespace Langulus::Annies::Component
 
       using StackRequest = EntryPtr;
       using Id = typename OwnershipDeepEmergent<STYLE, REF_INDIVIDUAL, ID, SHARED...>::Id;
-
-      //template<Cid SID>
-      //static constexpr bool Relevant = Id::template Contains<SID>;
-      static constexpr bool Shared   = sizeof...(SHARED) > 0;
+      static constexpr bool Shared = sizeof...(SHARED) > 0;
 
       /// MARK: Public                                                        
       /// Get entry array if containing pointers                              
@@ -56,7 +53,7 @@ namespace Langulus::Annies::Component
 
       /// Get entry array for all indirections of a specific element          
       ///   @return the array of entries                                      
-      template<Cid SID = ID, CT::Container C> requires (/*Relevant<SID> and*/ CT::Indexed<C>)
+      template<Cid SID = ID, CT::Container C> requires CT::Indexed<C>
       auto GetEntriesAt(this C const& self, CT::Index auto&& idx) assumptious
       -> Allocation const* const* {
          if (self.template IsSparse<SID>()) {

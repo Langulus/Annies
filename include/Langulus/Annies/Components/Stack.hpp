@@ -47,13 +47,13 @@ namespace Langulus::Annies::Component
       }
 
       /// Get a direct access to the stack memory                             
-      template<Cid SID = ID>// requires (SID == ID)
+      template<Cid SID = ID>
       constexpr auto GetRaw(this auto&& self) noexcept {
          return &ThisCom::GetStackInner();
       }
 
       /// Get a direct access to the stack memory as a different type         
-      template<class AS, Cid SID = ID, CT::Container C>// requires (SID == ID)
+      template<class AS, Cid SID = ID, CT::Container C>
       constexpr auto GetRawAs(this C&& self) noexcept {
          using AScvq = LglsMutIf(C, AS*);
          return static_cast<AScvq>(ThisCom::GetRaw());
@@ -151,8 +151,8 @@ namespace Langulus::Annies::Component
             IntentNew(dst, NestIntentOf(intent, *src));
 
             if constexpr (CT::Copied<I> or CT::Cloned<I>) {
-               // This is needed because ownership components generally    
-               // skip ConstructFrom with these intents.                   
+               // This is needed because ownership components generally 
+               // skip ConstructFrom with these intents.                
                if_available(self.template EmplaceEntries<ID>(NestIntentOf(intent, *src)));
             }
                      

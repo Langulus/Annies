@@ -267,24 +267,6 @@ namespace Langulus::Annies::Component
          using C = typename Subcomponents::Second;
          return self.C::IsSame(type);
       }
-      
-      /// Returns a reference to the second dimension, a.k.a get the value    
-      /// from a pair. Works only for pairs.                                  
-      /*template<class C> requires (not CT::TypeErased<C> and Id::Count == 2)
-      constexpr decltype(auto) operator * (this C&& self) assumptious {
-         LglsAssumeDev(not self.IsEmpty(), "Container is empty");
-         return *self.template GetRaw<Id::Second>();
-      }
-
-      /// Returns a pointer to the second dimension, a.k.a get the value      
-      /// from a pair. Works only for pairs.                                  
-      template<class C> requires (not CT::TypeErased<C>
-                                  and Id::Count == 2
-                                  and ::std::is_class_v<Decay<TypeOf<C, Id::Second>>>)
-      constexpr auto* operator -> (this C&& self) assumptious {
-         LglsAssumeDev(not self.IsEmpty(), "Container is empty");
-         return &DenseCast(self.template GetRaw<Id::Second>());
-      }*/
 
       /// Check if unqualified type is the same as another container's type   
       ///   @attention ignores only cv-qualifiers                             
@@ -297,7 +279,7 @@ namespace Langulus::Annies::Component
             if constexpr (CT::TypeErased<RHS> or CT::TypeErased<LHS>) {
                auto t1 = self.template GetType<D>();
                auto t2 = other.template GetType<D>();
-               if (t1 /*and t2*/) {
+               if (t1) {
                   if (not TypeErased or self.IsTypeConstrained()) {
                      // Throw because LHS type can never change         
                      LglsAssert(t1.IsSame(t2), "Type mismatch", ": ",

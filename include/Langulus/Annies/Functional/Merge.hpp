@@ -15,12 +15,12 @@
 
 namespace Langulus::Annies::Component
 {
-   /// MARK: MergeAt                                                       
-   /// Insert one or more elements at the specified position only if the   
-   /// elements don't exist elsewhere. Supports intents and arrays.        
-   ///   @param idx the index to insert at                                 
-   ///   @param a1, an elements or arrays (and their intents) to merge     
-   ///   @return the number of inserted elements (after any conversions)   
+   /// MARK: MergeAt                                                          
+   /// Insert one or more elements at the specified position only if the      
+   /// elements don't exist elsewhere. Supports intents and arrays.           
+   ///   @param idx the index to insert at                                    
+   ///   @param a1, an elements or arrays (and their intents) to merge        
+   ///   @return the number of inserted elements (after any conversions)      
    TEMPLATE template<class A1, class...AN, CT::IndexedLinearly C>
    auto LGLSCOM::MergeAt(this C& self, CT::Index auto&& idx, A1&& a1, AN&&...an) -> size_t {
       static_assert(CT::ContainsMany<C>,
@@ -70,7 +70,7 @@ namespace Langulus::Annies::Component
       return self.GetCount() - initial_count;
    }
 
-   /// MARK: MergeRangeAt
+   /// MARK: MergeRangeAt                                                     
    TEMPLATE template<CT::IndexedLinearly C>
    auto LGLSCOM::MergeRangeAt(this C& self, CT::Index auto idx, CT::Container auto&& other) -> Count<C> {
       size_t offset;
@@ -101,34 +101,34 @@ namespace Langulus::Annies::Component
       return self.GetCount() - initial_count;
    }
 
-   /// MARK: Merge                                                         
-   /// Insert one or more elements at the performance-optimal position only
-   /// if the elements don't exist elsewhere. This usually means at the    
-   /// back of a contiguous container. Supports intents and arrays.        
-   ///   @param a1, an elements (and their intents) to insert              
-   ///   @attention this is for linearly indexed containers only           
-   ///   @return the number of inserted elements (after any conversions)   
+   /// MARK: Merge                                                            
+   /// Insert one or more elements at the performance-optimal position only   
+   /// if the elements don't exist elsewhere. This usually means at the       
+   /// back of a contiguous container. Supports intents and arrays.           
+   ///   @param a1, an elements (and their intents) to insert                 
+   ///   @attention this is for linearly indexed containers only              
+   ///   @return the number of inserted elements (after any conversions)      
    TEMPLATE template<class A1, class...AN, class C> requires (not CT::Multidimensional<C>)
    auto LGLSCOM::Merge(this C& self, A1&& a1, AN&&...an) -> size_t {
       static_assert(CT::ContainsMany<C>,
          "Container should support multiple elements");
 
       if constexpr (CONVERT and not Same<TypeOf<C>, CT::RemoveAllBoundedArrays<A1>, CT::RemoveAllBoundedArrays<AN>...>) {
-         // Conversion to C required.                                
+         // Conversion to C required.                                   
          size_t const initial_count = self.GetCountInner();
          size_t offset = initial_count;
-         // ConvertInsertInner uses ConcatAt, so any exceptions will 
-         // be handled there                                         
+         // ConvertInsertInner uses ConcatAt, so any exceptions will    
+         // be handled there                                            
          ThisCom::ConvertMergeInner(offset, LglsFwd(a1));
         (ThisCom::ConvertMergeInner(offset, LglsFwd(an)), ...);
          if_available(self.SetHashInner(0));
          return offset - initial_count;
       }
       else {
-         // No conversion required.                                  
-         // Gather the number of all elements and types.             
-         // Empty containers can't change type. If one of the type   
-         // changes raises a conflict, this function will throw.     
+         // No conversion required.                                     
+         // Gather the number of all elements and types.                
+         // Empty containers can't change type. If one of the type      
+         // changes raises a conflict, this function will throw.        
          ::std::vector<size_t> reduced;
          size_t counter = 0;
          ThisCom::PrepareForMerging(FWDIntent(a1), counter, reduced);
@@ -137,27 +137,27 @@ namespace Langulus::Annies::Component
             return 0;
 
          const size_t unique_count = reduced.size();
-         // Keep the iterator readable after the last selected element.
+         // Keep the iterator readable after the last selected element. 
          reduced.emplace_back(counter);
          
-         // Reallocate/branch out                                    
+         // Reallocate/branch out                                       
          size_t const lhs_count = self.GetCount();
          size_t const all_count = lhs_count + unique_count;
          self.BranchOut(all_count);
          
-         // Insert the new                                           
+         // Insert the new                                              
          size_t const* it = reduced.data();
          counter = 0;
 
          if constexpr (CT::IndexedLinearly<C>) {
-            // Insert as a sequence at the back of the memory        
+            // Insert as a sequence at the back of the memory           
             auto to = self.GetHandle().ForceMutable() + lhs_count;
             try {
                MergeInnerLinear(to, it, counter, LglsFwd(a1));
               (MergeInnerLinear(to, it, counter, LglsFwd(an)), ...);
             }
             catch (...) {
-               // Account for throws inside constructors             
+               // Account for throws inside constructors                
                const ptrdiff_t inserted = it - reduced.data();
                self.SetCountInner(inserted);
 
@@ -167,7 +167,7 @@ namespace Langulus::Annies::Component
             }
          }
          else {
-            // Insert in a hash table                                
+            // Insert in a hash table                                   
             static_assert(not CT::NullTerminated<C>,
                "Hash tables can't be null-terminated");
 
@@ -176,7 +176,7 @@ namespace Langulus::Annies::Component
               (ThisCom::MergeInnerTable1D(it, counter, LglsFwd(an)), ...);
             }
             catch (...) {
-               // Account for throws inside constructors             
+               // Account for throws inside constructors                
                const ptrdiff_t inserted = it - reduced.data();
                self.SetCountInner(inserted);
                throw;
@@ -191,14 +191,14 @@ namespace Langulus::Annies::Component
       }
    }
 
-   /// MARK: Merge inside table                                            
-   /// Insert first argument if the elements don't exist in the table yet. 
-   /// Emplace the rest of the arguments in all shared dimensions. If only 
-   /// first argument is available, default-initialize the rest, or fail.  
-   /// Supports intents.                                                   
-   ///   @param a1, an elements for each dimension, first being the key    
-   ///   @return a multidimensional handle to the inserted/found entry     
-   ///   @attention doesn't support arrays or any kind of unfolding        
+   /// MARK: Merge inside table                                               
+   /// Insert first argument if the elements don't exist in the table yet.    
+   /// Emplace the rest of the arguments in all shared dimensions. If only    
+   /// first argument is available, default-initialize the rest, or fail.     
+   /// Supports intents.                                                      
+   ///   @param a1, an elements for each dimension, first being the key       
+   ///   @return a multidimensional handle to the inserted/found entry        
+   ///   @attention doesn't support arrays or any kind of unfolding           
    TEMPLATE template<class A1, class...AN, CT::IndexedHashTable C> requires CT::Multidimensional<C>
    auto LGLSCOM::Merge(this C& self, A1&& a1, AN&&...an) -> DecideHandle<C> {
       static_assert(CT::ContainsMany<C>,
@@ -213,28 +213,28 @@ namespace Langulus::Annies::Component
             return found;
       }
 
-      // Check types (and set them if not typed yet)                 
+      // Check types (and set them if not typed yet)                    
       self.DeduceType(LglsFwd(a1), LglsFwd(an)...);
       /*self.AbsorbType(Copy(a1));
      (self.AbsorbType(Copy(an)), ...);*/
       
-      // Reallocate/branch out                                       
+      // Reallocate/branch out                                          
       size_t const all_count = lhs_count + 1;
       self.BranchOut(all_count);
       
-      // Insert in a hash table                                      
+      // Insert in a hash table                                         
       auto handle = ThisCom::MergeInnerTableMD(LglsFwd(a1), LglsFwd(an)...);
       self.SetCountInner(all_count);
       if_available(self.SetHashInner(0));
       return handle;
    }
 
-   /// MARK: Merge every entry of one table into another                   
-   /// Insert each element if the elements don't exist in the table yet.   
-   /// Nothing will get inserted, if the first dimension already exists.   
-   /// Supports intents.                                                   
-   ///   @param other container to merge                                   
-   ///   @return the number of inserted elements                           
+   /// MARK: Merge every entry of one table into another                      
+   /// Insert each element if the elements don't exist in the table yet.      
+   /// Nothing will get inserted, if the first dimension already exists.      
+   /// Supports intents.                                                      
+   ///   @param other container to merge                                      
+   ///   @return the number of inserted elements                              
    TEMPLATE template<CT::Container C>
    auto LGLSCOM::MergeRange(this C& self, CT::Container auto&& other) -> size_t {
       size_t const prev_size = self.GetCount();
@@ -244,14 +244,14 @@ namespace Langulus::Annies::Component
       return self.GetCount() - prev_size;
    }
    
-   /// MARK: Merge every entry of one table into another                   
-   /// Insert each element if the elements don't exist in the table yet.   
-   /// If the first dimension already exists, the conflict resolver will   
-   /// be executed. Supports intents.                                      
-   ///   @param other container to merge                                   
-   ///   @param conflict custom merge routine in case key already exists   
-   ///      Example: [](auto&& old_value, auto&& new_value) { ... }        
-   ///   @return the number of inserted elements                           
+   /// MARK: Merge every entry of one table into another                      
+   /// Insert each element if the elements don't exist in the table yet.      
+   /// If the first dimension already exists, the conflict resolver will      
+   /// be executed. Supports intents.                                         
+   ///   @param other container to merge                                      
+   ///   @param conflict custom merge routine in case key already exists      
+   ///      Example: [](auto&& old_value, auto&& new_value) { ... }           
+   ///   @return the number of inserted elements                              
    TEMPLATE template<CT::Multidimensional C>
    auto LGLSCOM::MergeRange(this C& self, CT::Container auto&& other, auto&& conflict) -> size_t {
       size_t const prev_size = self.GetCount();
@@ -268,18 +268,18 @@ namespace Langulus::Annies::Component
       return self.GetCount() - prev_size;
    }
    
-   /// MARK: PrepareForMerging                                             
-   /// Helper function that gathers the number of elements and types.      
-   /// 'a' is checked if already exists either in 'self' or in 'a' itself  
-   /// if array. Only non-duplicates will be merged.                       
-   ///   @attention operates in all relevant dimensions simultaneously     
-   ///   @attention if `a` is a pointer that is being cloned, we can avoid 
-   ///      searching for it altogether, because it is guaranteed          
-   ///      that a new unique pointer will be generated, unless `nullptr`. 
+   /// MARK: PrepareForMerging                                                
+   /// Helper function that gathers the number of elements and types.         
+   /// 'a' is checked if already exists either in 'self' or in 'a' itself     
+   /// if array. Only non-duplicates will be merged.                          
+   ///   @attention operates in all relevant dimensions simultaneously        
+   ///   @attention if `a` is a pointer that is being cloned, we can avoid    
+   ///      searching for it altogether, because it is guaranteed             
+   ///      that a new unique pointer will be generated, unless `nullptr`.    
    TEMPLATE template<class C, CT::Intent A>
    void LGLSCOM::PrepareForMerging(this C& self, A&& a, size_t& counter, ::std::vector<size_t>& out_count) {
       if constexpr (CT::Handle<A>) {
-         // Inserting handles                                        
+         // Inserting handles                                           
          if constexpr (CT::Cloned<A>) {
             if constexpr (CT::TypeErased<A>) {
                if (a->IsSparse()) {
@@ -364,7 +364,7 @@ namespace Langulus::Annies::Component
          prepare(prepare, a.what);
       }
       else {
-         // Inserting element                                        
+         // Inserting element                                           
          if constexpr (CT::Cloned<A> and CT::Sparse<A>) {
             if (a.what == nullptr and self.Contains(a.what)) {
                ++counter;
@@ -384,7 +384,7 @@ namespace Langulus::Annies::Component
       }
    }
    
-   /// MARK: ConvertMergeInner                                             
+   /// MARK: ConvertMergeInner                                                
    TEMPLATE template<class C, class T>
    void LGLSCOM::ConvertMergeInner(this C& self, size_t& at, T&& a) {
       using I  = IntentOf(a);
@@ -402,11 +402,11 @@ namespace Langulus::Annies::Component
       at += ThisCom::MergeRangeAt(at, Abandon {converted});
    }
 
-   /// MARK: MergeInnerLinear                                              
-   /// A deeply unsafe function, that places 'a' at handle 'to'            
-   /// and moves handle further. Supports T being a bounded array.         
-   /// Does not perform conversion.                                        
-   ///   @attention works in all dimensions at once                        
+   /// MARK: MergeInnerLinear                                                 
+   /// A deeply unsafe function, that places 'a' at handle 'to'               
+   /// and moves handle further. Supports T being a bounded array.            
+   /// Does not perform conversion.                                           
+   ///   @attention works in all dimensions at once                           
    TEMPLATE template<CT::Handle H, class T>
    void LGLSCOM::MergeInnerLinear(H& to, size_t const*& it, size_t& counter, T&& a) {
       using I  = IntentOf(a);
@@ -439,10 +439,10 @@ namespace Langulus::Annies::Component
       }
    }
 
-   /// MARK: MergeInnerTable1D                                             
-   /// Inserts 'a' into a hash set at the appropriate bucket. Supports T   
-   /// being a bounded array. Does not perform conversion.                 
-   ///   @attention designed to work in one-dimensional containers         
+   /// MARK: MergeInnerTable1D                                                
+   /// Inserts 'a' into a hash set at the appropriate bucket. Supports T      
+   /// being a bounded array. Does not perform conversion.                    
+   ///   @attention designed to work in one-dimensional containers            
    TEMPLATE template<class C, class T> requires (not CT::Multidimensional<C>)
    void LGLSCOM::MergeInnerTable1D(this C& self, size_t const*& it, size_t& counter, T&& a) {
       using I  = IntentOf(a);
