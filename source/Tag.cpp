@@ -22,8 +22,3 @@ namespace Langulus::Annies::Component
    template LANGULUS_EXPORT() Tag&  Inner::TTagBase<void>::AssignAbsorb<Tag, Tag>(this Tag& self, Tag&& rhs);
    template LANGULUS_EXPORT() bool  Inner::TTagBase<void>::IsMissingDeep<Tag>(this Tag const& self) noexcept;
 }
-
-namespace Langulus::Annies
-{
-   template struct LANGULUS_API(ANNIES) TTag<void>;
-}
