@@ -83,15 +83,21 @@ namespace Langulus::Annies
 
    protected:
       auto& GetTagsInner(this auto&& self) noexcept {
-         return *self.template Stack<Inner::TagMap, 0>::GetRaw();
+         //WORKAROUND G++ bug                                           
+         return self.template AccessStack<Com::Stack<Inner::TagMap, 0>>();
+         //return *self.template Stack<Inner::TagMap, 0>::GetRaw();
       }
 
       auto& GetRecsInner(this auto&& self) noexcept {
-         return *self.template Stack<Inner::RecipeMap, 1>::GetRaw();
+         //WORKAROUND G++ bug                                           
+         return self.template AccessStack<Com::Stack<Inner::RecipeMap, 1>>();
+         //return *self.template Stack<Inner::RecipeMap, 1>::GetRaw();
       }
 
       auto& GetMessInner(this auto&& self) noexcept {
-         return *self.template Stack<Inner::MessyMap, 2>::GetRaw();
+         //WORKAROUND G++ bug                                           
+         return self.template AccessStack<Com::Stack<Inner::MessyMap, 2>>();
+         //return *self.template Stack<Inner::MessyMap, 2>::GetRaw();
       }
 
    public:
