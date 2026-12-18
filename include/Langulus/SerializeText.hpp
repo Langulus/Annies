@@ -352,7 +352,8 @@ namespace fmt
                        and not ::std::is_fundamental_v<T>
                        and not ::std::is_bounded_array_v<T>
                        and not ::std::is_same_v<char*, ::Langulus::DecvqAll<T>>
-                       and not ::std::is_same_v<::std::string_view, ::Langulus::DecvqAll<T>>)
+                       and not ::std::is_same_v<::std::string_view, ::Langulus::DecvqAll<T>>
+                       and not ::std::is_same_v<::fmt::basic_string_view<char>, ::Langulus::DecvqAll<T>>)
    struct formatter<T> {
       template<class CONTEXT>
       constexpr auto parse(CONTEXT& ctx) { return ctx.begin(); }
