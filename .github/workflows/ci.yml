@@ -3,80 +3,127 @@ on: push
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
-  
+
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
-        build: [Debug, Release]
-        arch: [x86, x64]
+        os: [ubuntu-26.04, ubuntu-26.04-arm, windows-2025, windows-11-vs2026-arm]
+        build: [debug, release]
         managed: [ON, OFF]
-        cxx: [g++-14, clang++-19, ClangCl, v143]
+        cxx: [g++-15, clang++-21, clangcl, emcc] # v143 suppport has been dropped indefinitely due to too many compiler bugs and bad C++23 support. tested on v145, too - not there yet. clangcl is 100% viable alternative (and 10x faster)
+        arch: [x86, x64, ARM, ARM64]
 
         exclude:
-          - os: ubuntu-24.04
+          # Only 32bit builds for WASM are stable. This is architecture-agnostic binary, so doesn't really matter. It's made to run in any browser anyways.
+          - cxx: emcc
+            arch: x64
+          - cxx: emcc
+            arch: ARM
+          - cxx: emcc
+            arch: ARM64
+
+          - os: ubuntu-26.04
             cxx: v143
-          - os: ubuntu-24.04
-            cxx: ClangCl
-          - os: windows-latest
-            cxx: g++-14
-          - os: windows-latest
-            cxx: clang++-19
+          - os: ubuntu-26.04
+            cxx: clangcl
+          - os: ubuntu-26.04
+            arch: ARM
+          - os: ubuntu-26.04
+            arch: ARM64
+
+          - os: ubuntu-26.04-arm
+            cxx: v143
+          - os: ubuntu-26.04-arm
+            cxx: clangcl
+          - os: ubuntu-26.04-arm
+            arch: x86
+          - os: ubuntu-26.04-arm
+            arch: ARM # multilib not available for ARM
+          - os: ubuntu-26.04-arm
+            arch: x64
+
+          - os: windows-2025
+            cxx: g++-15
+          - os: windows-2025
+            arch: ARM
+          - os: windows-2025
+            arch: ARM64
+          - os: windows-2025
+            cxx: clang++-21
+
+          - os: windows-11-vs2026-arm
+            cxx: g++-15
+          - os: windows-11-vs2026-arm
+            arch: x86
+          - os: windows-11-vs2026-arm
+            arch: x64
+          - os: windows-11-vs2026-arm
+            arch: ARM # doesn't come preinstalled, unfortunately
+          - os: windows-11-vs2026-arm
+            cxx: clang++-21
 
         include:
-          - cxx: g++-14
-            c: gcc-14
-          - cxx: clang++-19
-            c: clang-19
-          - os: ubuntu-24.04
+          - cxx: emcc
+            c: emcc
+          - cxx: g++-15
+            c: gcc-15
+          - cxx: clang++-21
+            c: clang-21
+
+          - os: ubuntu-26.04
             arch: x86
             cmake_args: "-DCMAKE_CXX_FLAGS=-m32"
-          - os: ubuntu-24.04
+          - os: ubuntu-26.04
             arch: x64
             cmake_args: "-DCMAKE_CXX_FLAGS=-m64"
-          - os: windows-latest
+          - os: ubuntu-26.04-arm
+            arch: ARM64
+            cmake_args: "-DCMAKE_CXX_FLAGS=-march=native"
+
+          - os: windows-2025
             arch: x86
-            # /arch:IA32 means these are builds without SIMD, due to really bad compiler ICEs
-            # see https://github.com/Langulus/SIMD/issues/22 for more info and updates on the situation
-            cmake_args: "-G \"Visual Studio 17 2022\" -A Win32 -DCMAKE_CXX_FLAGS=\"/arch:IA32\""
-          - os: windows-latest
+            cmake_args: "-G \"Visual Studio 18 2026\" -A Win32"
+          - os: windows-2025
             arch: x64
-            cmake_args: "-G \"Visual Studio 17 2022\" -A x64"
+            cmake_args: "-G \"Visual Studio 18 2026\" -A x64"
+          - os: windows-11-vs2026-arm
+            arch: ARM64
+            cmake_args: "-G \"Visual Studio 18 2026\" -A ARM64"
+
+          - build: debug
+            debug_flags: "-DLANGULUS_OPTION_SAFE_MODE=ON -DLANGULUS_OPTION_MEMORY_STATISTICS=ON"
+            
+          - build: release
+            debug_flags: "-DLANGULUS_OPTION_MEMORY_STATISTICS=OFF"
+            
           - managed: OFF
             suffix: ''
           - managed: ON
             suffix: '-managed'
-
     name: "${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}"
     runs-on: ${{matrix.os}}
     steps:
       - name: Clone
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - if: matrix.os == 'ubuntu-24.04' && matrix.arch == 'x86'
-        name: Prepare Linux for cross-compilation
+      - if: startsWith(matrix.os, 'ubuntu') && matrix.arch == 'x86' && matrix.cxx != 'emcc'
+        name: Prepare for cross-compilation (Linux)
         run: |
           sudo apt update
-          sudo apt install g++-14-multilib
-      
-      - if: matrix.cxx == 'g++-14'
-        name: Installing G++ 14
-        run: |
-          sudo apt update
-          sudo apt install gcc-14 g++-14
+          sudo apt install g++-15-multilib
 
-      - if: matrix.cxx == 'clang++-19'
-        name: Installing Clang 19
+      - if: startsWith(matrix.os, 'ubuntu') && matrix.cxx == 'emcc'
+        name: Prepate environment (Linux with emscripten)
         run: |
-          wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key | sudo apt-key add -
-          sudo apt-add-repository "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-19 main"
-          sudo apt update
-          sudo apt install gcc-14 g++-14 # clang-19 needs stdc++14.2 see https://github.com/llvm/llvm-project/issues/102336
-          sudo apt install clang-19
+          git clone https://github.com/emscripten-core/emsdk.git
+          cd emsdk
+          git pull
+          ./emsdk install latest
+          ./emsdk activate latest
 
-      - if: matrix.os == 'ubuntu-24.04'
+      - if: startsWith(matrix.os, 'ubuntu') && matrix.cxx != 'emcc'
         name: Configure (Linux)
         run: >
           mkdir build && cd build && cmake ..
@@ -84,22 +131,72 @@ jobs:
           -DCMAKE_CXX_COMPILER=${{matrix.cxx}}
           ${{matrix.cmake_args}}
           -DCMAKE_BUILD_TYPE=${{matrix.build}}
-          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
           -DLANGULUS_OPTION_MANAGED_REFLECTION=${{matrix.managed}}
+          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
+          -DLANGULUS_BUILD_ID=\"${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}-${{github.ref_name}}-${{github.sha}}\"
           -DLANGULUS_OPTION_TESTING=ON
+          ${{matrix.debug_flags}}
 
-      - if: matrix.os == 'windows-latest'
-        name: Configure (Windows)
+      - if: startsWith(matrix.os, 'ubuntu') && matrix.cxx == 'emcc'
+        name: Configure (Linux with emscripten)
+        run: >
+          source "/home/runner/work/Annies/Annies/emsdk/emsdk_env.sh" && mkdir build && cd build && emcmake cmake ..
+          -DCMAKE_C_COMPILER=${{matrix.c}}
+          -DCMAKE_CXX_COMPILER=${{matrix.cxx}}
+          ${{matrix.cmake_args}}
+          -DCMAKE_BUILD_TYPE=${{matrix.build}}
+          -DLANGULUS_OPTION_MANAGED_REFLECTION=${{matrix.managed}}
+          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
+          -DLANGULUS_BUILD_ID=\"${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}-${{github.ref_name}}-${{github.sha}}\"
+          -DLANGULUS_OPTION_TESTING=ON
+          ${{matrix.debug_flags}}
+
+      - if: startsWith(matrix.os, 'windows') && matrix.cxx == 'emcc'
+        name: Prepate environment (Windows with emscripten)
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git
+          cd emsdk
+          git pull
+          ./emsdk.bat install latest
+          ./emsdk.bat activate latest --permanent
+
+      - if: startsWith(matrix.os, 'windows') && matrix.cxx != 'emcc'
+        name: Configure (Windows with Visual Studio)
         run: >
           mkdir build && cd build && cmake ..
           ${{matrix.cmake_args}} -T "${{matrix.cxx}}"
           -DCMAKE_BUILD_TYPE=${{matrix.build}}
-          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
           -DLANGULUS_OPTION_MANAGED_REFLECTION=${{matrix.managed}}
+          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
+          -DLANGULUS_BUILD_ID=\"${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}-${{github.ref_name}}-${{github.sha}}\"
           -DLANGULUS_OPTION_TESTING=ON
+          ${{matrix.debug_flags}}
+
+      - if: startsWith(matrix.os, 'windows') && matrix.cxx == 'emcc'
+        name: Configure (Windows with emscripten)
+        run: >
+          mkdir build && cd build && python D:\a\Annies\Annies\emsdk\upstream\emscripten\emcmake.py cmake ..
+          ${{matrix.cmake_args}}
+          -DCMAKE_BUILD_TYPE=${{matrix.build}}
+          -DLANGULUS_OPTION_MANAGED_REFLECTION=${{matrix.managed}}
+          -DLANGULUS_OPTION_MANAGED_MEMORY=${{matrix.managed}}
+          -DLANGULUS_BUILD_ID=\"${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}-${{github.ref_name}}-${{github.sha}}\"
+          -DLANGULUS_OPTION_TESTING=ON
+          ${{matrix.debug_flags}}
 
       - name: Build
-        run: cmake --build build -j4 --config ${{matrix.build}}
+        run: cmake --build build --config ${{matrix.build}}
 
       - name: Test
         run: cd build && ctest -V -C ${{matrix.build}}
+        timeout-minutes: 10
+
+      - name: 'Upload artifacts'
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: "artifacts-langulus-annies-${{matrix.os}}-${{matrix.cxx}}-${{matrix.build}}-${{matrix.arch}}${{matrix.suffix}}-${{github.ref_name}}-${{github.sha}}"
+          path: |
+            build/bin/*.txt
+            build/bin/*.htm
+          retention-days: 7
