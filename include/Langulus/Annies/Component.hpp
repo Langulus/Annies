@@ -109,9 +109,9 @@ namespace Langulus::Annies::Component
          if constexpr (requires { ShedDeref<T>::Indexed; })
             return ShedDeref<T>::Indexed == style;
          else
-            return false;
+            return style == IndexingStyle::NotIndexed;
       }
-      else return false;
+      else return style == IndexingStyle::NotIndexed;
    }
 
    constexpr unsigned WeakOwnership   = OnAssign;
