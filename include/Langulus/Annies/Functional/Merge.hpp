@@ -256,7 +256,7 @@ namespace Langulus::Annies::Component
    auto LGLSCOM::MergeRange(this C& self, CT::Container auto&& other, auto&& conflict) -> size_t {
       size_t const prev_size = self.GetCount();
       DeintCast(other).Apply([&](auto& h) {
-         auto found = self.Find(*h.GetKeyHandle());
+         auto found = self.Find(h.GetKeyHandle());
          if (found)
             conflict(*found.GetValHandle(), NestIntentOf(other, *h.GetValHandle()));
          else {
