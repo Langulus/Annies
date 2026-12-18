@@ -367,10 +367,13 @@ namespace Langulus::Annies::Component
       MakeCompactTuple<decltype(Inner::DefineStack(ComponentList{}))> mStack;
 
       static consteval auto GetDimensions() {
-         if constexpr (requires { typename Container::Dimensions; })
-            return typename Container::Dimensions {};
-         else
-            return Values<0> {};
+         //WORKAROUND lambda required due to GCC bug                    
+         return []<class C> {
+            if constexpr (requires { typename C::Dimensions; })
+               return typename C::Dimensions {};
+            else
+               return Values<0> {};
+         }.template operator()<Container>();
       }
       
    protected:
