@@ -519,11 +519,11 @@ namespace Langulus::Annies
             }
 
             if constexpr (T::IsMoved()) {
-               decltype(auto) tag_erased = reinterpret_cast<Tag&&>(tag.what);
+               auto& tag_erased = reinterpret_cast<Tag&>(tag.what);
                this->GetTagsInner()[tag->GetTag()] << NestIntentOf(tag, tag_erased);
             }
             else {
-               decltype(auto) tag_erased = reinterpret_cast<Tag const&>(tag.what);
+               auto& tag_erased = reinterpret_cast<Tag const&>(tag.what);
                this->GetTagsInner()[tag->GetTag()] << NestIntentOf(tag, tag_erased);
             }
          }
@@ -535,7 +535,6 @@ namespace Langulus::Annies
          if constexpr (Same<Deint<T>, DMeta>) {
             const auto meta = recipe->GetOrigin();
             this->GetRecsInner()[meta] << Recipe::Of(meta);
-            //this->GetRecsInner().Merge(recipe->GetOrigin());
          }
          else {
             static_assert(CT::Recipe<T>, "Must be a recipe container");
@@ -559,8 +558,8 @@ namespace Langulus::Annies
                return;
             }
 
-            // LOCAL (not upstream): string literals become disowned Text views,
-            // which a deep container refuses to keep - take ownership first.
+            // String literals become disowned Text views, which a deep 
+            // container refuses to keep - take ownership first.        
             Many absorbed {Langulus::Absorb, LglsFwd(data)};
             if (absorbed.IsDisowned())
                absorbed.TakeOwnership();
