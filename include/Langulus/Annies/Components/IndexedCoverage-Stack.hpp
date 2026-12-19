@@ -437,12 +437,16 @@ namespace Langulus::Annies::Component
                if (not self.GetCountInner()) {
                   if_available(h.ResetAllEntries());
                   const auto raw = h.template GetRaw<SID>();
-                  const auto elementAllocation = raw
-                     ? Allocator::Find(raw)
-                     : nullptr;
                   const auto pageAllocation = self.template GetAllocation<SID>();
-                  if (elementAllocation and elementAllocation != pageAllocation)
-                     Allocator::Deallocate(DecvqAllCast(elementAllocation));
+
+                  #if LANGULUS_FEATURE(MANAGED_MEMORY)
+                     const auto elementAllocation = raw
+                        ? Allocator::Find(raw)
+                        : nullptr;
+                     if (elementAllocation and elementAllocation != pageAllocation)
+                        Allocator::Deallocate(DecvqAllCast(elementAllocation));
+                  #endif
+
                   if (pageAllocation)
                      Allocator::Deallocate(DecvqAllCast(pageAllocation));
                   self.ResetAllAllocations();
