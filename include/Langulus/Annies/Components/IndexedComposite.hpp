@@ -204,6 +204,7 @@ namespace Langulus::Annies::Component
          constexpr auto providers = self.FindProviders(Id{});
          Cid selected = unsigned(-1);
          ForEachAnd(providers, [&self,&index,&selected]<class P> noexcept {
+            //WORKAROUND G++ templated base access not working          
             auto getRaw = &P::template GetRaw<P::Id::First, decltype(self)>;
             static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<P>());
@@ -354,7 +355,9 @@ namespace Langulus::Annies::Component
          constexpr auto providers = self.FindProviders(Id{});
          ForEachAnd(providers, [&self,&deep_idx,&result]<class P> {
             if (P::Id::First == deep_idx.provider) {
-               result = AsAtInner<AS, DEPTH>(*self.P::GetRaw(), deep_idx.offset);
+               //WORKAROUND G++ templated base access not working       
+               auto getRaw = &P::template GetRaw<P::Id::First, decltype(self)>;
+               result = AsAtInner<AS, DEPTH>(*getRaw(self), deep_idx.offset);
                return false;
             }
             return true;
