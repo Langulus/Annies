@@ -6,6 +6,8 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "TestMapCommon.hpp"
+#include <algorithm>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -87,6 +89,110 @@ namespace
    struct FooterTestContainer : Com::Container<FooterTestProvider, FooterTestGroup, FooterTestLast> {
       using Com::Container<FooterTestProvider, FooterTestGroup, FooterTestLast>::GetHeapFooterOffset;
    };
+
+   struct FooterTestGlobalFirst {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerElement<uint8_t, 2>;
+      using Id = Values<0, 1>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestGlobalOtherProvider {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerElement<uint32_t>;
+      using Id = Values<2>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestGlobalLast {
+      using CTTI_Component = Yup;
+      using HeapRequest = Com::PerElement<uint8_t>;
+      using Id = Values<1>;
+      static constexpr int ComponentPrecedence = 0;
+   };
+
+   struct FooterTestGlobalGroup {
+      using CTTI_Component = Yup;
+      using Subcomponents = Types<FooterTestGlobalFirst, FooterTestGlobalOtherProvider, FooterTestGlobalLast>;
+   };
+
+   using FooterProbeContainer = Com::Container<
+      FooterTestProvider, FooterTestGroup, FooterTestGlobalGroup, FooterTestLast>;
+   using FooterProbeHeap = Com::HeapMovable<8, 2, HeapEntry<0, uint8_t*>, HeapEntry<1, uint8_t*>>;
+
+   struct FooterResizeProbe : FooterProbeContainer, FooterProbeHeap {
+      using CTTI_Container = Yup;
+      using ComponentList = FooterProbeContainer::ComponentList;
+      using FooterProbeContainer::CountHeapFooterRequests;
+      using FooterProbeContainer::CountHeapRequests;
+      using FooterProbeHeap::RemapLocalHeapRequests;
+      using FooterProbeHeap::TransferLocalHeapRequests;
+      using FooterProbeHeap::RemapGlobalHeapRequests;
+      using FooterProbeHeap::TransferGlobalHeapRequests;
+
+      ::std::array<uint8_t, 256> bytes;
+
+      template<Cid>
+      size_t GetIndirections() const { return 2; }
+
+      template<Cid>
+      auto* GetLocalHeap(size_t reserved) {
+         return bytes.data() + (reserved == 8 ? 0 : 20);
+      }
+
+      template<Cid>
+      auto const* GetLocalHeap(size_t reserved) const {
+         return bytes.data() + (reserved == 8 ? 0 : 20);
+      }
+
+      auto* GetGlobalHeap(size_t reserved) {
+         return bytes.data() + (reserved == 8 ? 0 : 20);
+      }
+
+      auto const* GetGlobalHeap(size_t reserved) const {
+         return bytes.data() + (reserved == 8 ? 0 : 20);
+      }
+   };
+
+   using FooterSecondDimensionContainer = Com::Container<FooterTestProvider, FooterTestGlobalLast>;
+
+   struct FooterSecondDimensionProbe : FooterSecondDimensionContainer, FooterProbeHeap {
+      using CTTI_Container = Yup;
+      using ComponentList = FooterSecondDimensionContainer::ComponentList;
+      using FooterSecondDimensionContainer::CountHeapFooterRequests;
+      using FooterSecondDimensionContainer::CountHeapRequests;
+      using FooterProbeHeap::RemapAllHeapRequests;
+      using FooterProbeHeap::TransferAllHeapRequests;
+
+      ::std::array<uint8_t, 64> bytes;
+      size_t reserved = 8;
+
+      template<Cid>
+      size_t GetIndirections() const { return 0; }
+
+      template<Cid>
+      auto* GetLocalHeap(size_t) { return bytes.data(); }
+
+      template<Cid>
+      auto const* GetLocalHeap(size_t) const { return bytes.data(); }
+
+      template<Cid>
+      auto* GetLocalData(size_t) { return bytes.data() + 32; }
+
+      template<Cid>
+      size_t GetStride() const { return 1; }
+
+      auto* GetGlobalHeap(size_t) { return bytes.data(); }
+      auto const* GetGlobalHeap(size_t) const { return bytes.data(); }
+      auto const* GetHeapInner() const { return bytes.data(); }
+      size_t GetReserved() const { return reserved; }
+      void SetReservedInner(size_t value) { reserved = value; }
+   };
+
+   void CheckFooterBytes(uint8_t const* bytes, size_t count, uint8_t expected) {
+      for (size_t i = 0; i < count; ++i)
+         CHECK(bytes[i] == expected);
+   }
 }
 
 TEST_CASE("Local footer offsets traverse nested components") {
@@ -97,6 +203,166 @@ TEST_CASE("Local footer offsets traverse nested components") {
    CHECK(first == 0);
    CHECK(second == 8 * 3 * sizeof(uint8_t));
    CHECK(last == second + 4 * sizeof(uint16_t));
+}
+
+TEST_CASE("Nested local footers survive resizing") {
+   FooterResizeProbe source;
+   FooterResizeProbe target;
+   source.bytes.fill(0xA5);
+   target.bytes.fill(0xA5);
+
+   SUBCASE("Growing") {
+      auto* old = source.GetLocalHeap<0>(8);
+      ::std::fill_n(old, 16, 0x11);
+      ::std::fill_n(old + 16, 8, 0x22);
+      ::std::fill_n(old + 24, 8, 0x33);
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapLocalHeapRequests<0, false>(8, 16);
+         resized = source.GetLocalHeap<0>(16);
+      }
+      SUBCASE("Moved") {
+         target.TransferLocalHeapRequests<0, false>(source, 8, 16);
+         resized = target.GetLocalHeap<0>(16);
+      }
+
+      CheckFooterBytes(resized, 16, 0x11);
+      CheckFooterBytes(resized + 16, 16, 0);
+      CheckFooterBytes(resized + 32, 8, 0x22);
+      CheckFooterBytes(resized + 40, 8, 0);
+      CheckFooterBytes(resized + 48, 8, 0x33);
+      CheckFooterBytes(resized + 56, 8, 0);
+   }
+
+   SUBCASE("Shrinking") {
+      auto* old = source.GetLocalHeap<0>(16);
+      ::std::fill_n(old, 32, 0x11);
+      ::std::fill_n(old + 32, 16, 0x22);
+      ::std::fill_n(old + 48, 16, 0x33);
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapLocalHeapRequests<0, true>(16, 8);
+         resized = source.GetLocalHeap<0>(8);
+      }
+      SUBCASE("Moved") {
+         target.TransferLocalHeapRequests<0, true>(source, 16, 8);
+         resized = target.GetLocalHeap<0>(8);
+         CHECK(resized[32] == 0xA5);
+      }
+
+      CheckFooterBytes(resized, 16, 0x11);
+      CheckFooterBytes(resized + 16, 8, 0x22);
+      CheckFooterBytes(resized + 24, 8, 0x33);
+   }
+
+   SUBCASE("Growing from a zero-sized divided request") {
+      auto* old = source.GetLocalHeap<0>(1);
+      ::std::fill_n(old, 2, 0x11);
+      old[2] = 0x33;
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapLocalHeapRequests<0, false>(1, 2);
+         resized = source.GetLocalHeap<0>(2);
+      }
+      SUBCASE("Moved") {
+         target.TransferLocalHeapRequests<0, false>(source, 1, 2);
+         resized = target.GetLocalHeap<0>(2);
+      }
+
+      CheckFooterBytes(resized, 2, 0x11);
+      CheckFooterBytes(resized + 2, 4, 0);
+      CHECK(resized[6] == 0x33);
+      CHECK(resized[7] == 0);
+   }
+}
+
+TEST_CASE("Nested global footers survive resizing") {
+   FooterResizeProbe source;
+   FooterResizeProbe target;
+   source.bytes.fill(0xA5);
+   target.bytes.fill(0xA5);
+
+   SUBCASE("Growing") {
+      auto* old = source.GetGlobalHeap(8);
+      ::std::fill_n(old, 4, 0x44);
+      ::std::fill_n(old + 4, 8, 0x55);
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapGlobalHeapRequests<false>(8, 16);
+         resized = source.GetGlobalHeap(16);
+      }
+      SUBCASE("Moved") {
+         target.TransferGlobalHeapRequests<false>(source, 8, 16);
+         resized = target.GetGlobalHeap(16);
+      }
+
+      CheckFooterBytes(resized, 4, 0x44);
+      CheckFooterBytes(resized + 4, 4, 0);
+      CheckFooterBytes(resized + 8, 8, 0x55);
+      CheckFooterBytes(resized + 16, 8, 0);
+   }
+
+   SUBCASE("Shrinking") {
+      auto* old = source.GetGlobalHeap(16);
+      ::std::fill_n(old, 8, 0x44);
+      ::std::fill_n(old + 8, 16, 0x55);
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapGlobalHeapRequests<true>(16, 8);
+         resized = source.GetGlobalHeap(8);
+      }
+      SUBCASE("Moved") {
+         target.TransferGlobalHeapRequests<true>(source, 16, 8);
+         resized = target.GetGlobalHeap(8);
+         CHECK(resized[12] == 0xA5);
+      }
+
+      CheckFooterBytes(resized, 4, 0x44);
+      CheckFooterBytes(resized + 4, 8, 0x55);
+   }
+
+   SUBCASE("Growing from a zero-sized divided request") {
+      source.GetGlobalHeap(1)[0] = 0x55;
+
+      uint8_t const* resized = nullptr;
+      SUBCASE("In place") {
+         source.RemapGlobalHeapRequests<false>(1, 2);
+         resized = source.GetGlobalHeap(2);
+      }
+      SUBCASE("Moved") {
+         target.TransferGlobalHeapRequests<false>(source, 1, 2);
+         resized = target.GetGlobalHeap(2);
+      }
+
+      CHECK(resized[0] == 0);
+      CHECK(resized[1] == 0x55);
+      CHECK(resized[2] == 0);
+   }
+}
+
+TEST_CASE("Resize footers belonging only to a later dimension") {
+   FooterSecondDimensionProbe source;
+   FooterSecondDimensionProbe target;
+   source.bytes.fill(0x55);
+   target.bytes.fill(0xA5);
+
+   SUBCASE("In place") {
+      source.RemapAllHeapRequests(16);
+      CheckFooterBytes(source.bytes.data(), 8, 0x55);
+      CheckFooterBytes(source.bytes.data() + 8, 8, 0);
+      CHECK(source.GetReserved() == 16);
+   }
+   SUBCASE("Moved") {
+      target.TransferAllHeapRequests(source, 16);
+      CheckFooterBytes(target.bytes.data(), 8, 0x55);
+      CheckFooterBytes(target.bytes.data() + 8, 8, 0);
+      CHECK(target.GetReserved() == 16);
+   }
 }
 
 

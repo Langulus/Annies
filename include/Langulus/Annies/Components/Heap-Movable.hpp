@@ -470,6 +470,94 @@ namespace Langulus::Annies::Component
          return to_footer;
       }
 
+      template<CT::Container C>
+      static consteval bool HasHeapFooters() {
+         return C::template CountHeapFooterRequests<ENTRY0::Id>() > 0
+             or ((C::template CountHeapFooterRequests<ENTRYN::Id>() > 0) or ...);
+      }
+
+      template<Cid SID, bool GLOBAL, CT::Typelist L>
+      static void CollectFooterOffsets(
+         size_t oldReserved, size_t newReserved, size_t indirect,
+         size_t* from, size_t* to, size_t& count
+      ) {
+         ForEach(L{}, [&]<class COM> {
+            if constexpr (requires { typename COM::Subcomponents; })
+               CollectFooterOffsets<SID, GLOBAL, typename COM::Subcomponents>(
+                  oldReserved, newReserved, indirect, from, to, count);
+            else if constexpr (requires { typename COM::HeapRequest; }) {
+               using R = typename COM::HeapRequest;
+               if constexpr ((GLOBAL and IsGlobalFooterRequest<R>)
+               or (not GLOBAL and IsLocalFooterRequest<R>)) {
+                  using INTERSECT = typename COM::Id::template Intersect<Id>;
+                  if constexpr ((GLOBAL and not INTERSECT::Empty)
+                  or (not GLOBAL and COM::Id::template Contains<SID>)) {
+                     size_t shift = sizeof(TypeOf<R>);
+                     if constexpr (R::AllocatedPerIndirection)
+                        shift *= indirect;
+
+                     size_t oldSize = shift;
+                     size_t newSize = shift;
+                     if constexpr (R::AllocatedPerElement) {
+                        oldSize *= oldReserved / R::AllocatedPerElement;
+                        newSize *= newReserved / R::AllocatedPerElement;
+                     }
+                     ++count;
+                     from[count] = from[count - 1] + oldSize;
+                     to[count] = to[count - 1] + newSize;
+                  }
+               }
+            }
+         });
+      }
+
+      template<Cid SID, bool GLOBAL, bool SHRINKING, bool IN_PLACE, CT::Container C>
+      void RelocateHeapRequests(
+         this C& self, CT::Container auto const& oldSelf,
+         size_t oldReserved, size_t newReserved
+      ) {
+         size_t from[C::template CountHeapRequests<>() + 1] {0};
+         size_t to  [C::template CountHeapRequests<>() + 1] {0};
+         size_t count = 0;
+         size_t indirect = 0;
+         if constexpr (not GLOBAL)
+            indirect = self.template GetIndirections<SID>();
+
+         CollectFooterOffsets<SID, GLOBAL, typename C::ComponentList>(
+            oldReserved, newReserved, indirect, from, to, count);
+
+         auto* toFooter = [&] {
+            if constexpr (GLOBAL) return self.GetGlobalHeap(newReserved);
+            else return self.template GetLocalHeap<SID>(newReserved);
+         }();
+         auto const* fromFooter = [&] {
+            if constexpr (GLOBAL) return oldSelf.GetGlobalHeap(oldReserved);
+            else return oldSelf.template GetLocalHeap<SID>(oldReserved);
+         }();
+
+         const auto move = [&](size_t i) {
+            const auto srcSize = from[i + 1] - from[i];
+            const auto dstSize = to[i + 1] - to[i];
+            const auto kept = SHRINKING ? dstSize : srcSize;
+            if (kept)
+               memmove(toFooter + to[i], fromFooter + from[i], kept);
+            if constexpr (not SHRINKING) {
+               if (dstSize > srcSize)
+                  memset(toFooter + to[i] + srcSize, 0, dstSize - srcSize);
+            }
+         };
+
+         if constexpr (IN_PLACE and not SHRINKING) {
+            // Move later footers first so growing ranges cannot overwrite them.
+            while (count)
+               move(--count);
+         }
+         else {
+            for (size_t i = 0; i < count; ++i)
+               move(i);
+         }
+      }
+
       /// MARK: RemapGlobalHeapRequests                                       
       /// Remap global footer requests onto the new reserve                   
       ///   @attention since global heap footer is at the end of memory       
@@ -480,63 +568,8 @@ namespace Langulus::Annies::Component
       ///   @attention works on all relevant dimensions at once!              
       template<bool SHRINKING, CT::Container C>
       void RemapGlobalHeapRequests(this C& self, size_t const oldReserved, size_t const newReserved) {
-         size_t from[C::template CountHeapFooterRequests<Id::First>() + 1];
-         size_t to  [C::template CountHeapFooterRequests<Id::First>() + 1];
-         size_t idx = 1;
-         from[0] = to[0] = 0;
-         
-         ForEach(typename C::ComponentList{}, [&]<class COM> {
-            if constexpr (requires { typename COM::HeapRequest; }) {
-               using R = typename COM::HeapRequest;
-               if constexpr (IsGlobalFooterRequest<R>) { //TODO maybe check for intersection?
-                  size_t shift = sizeof(TypeOf<R>);
-
-                  if constexpr (R::AllocatedPerElement) {
-                     from[idx] = from[idx-1] + shift * oldReserved;
-                     to  [idx] = to  [idx-1] + shift * newReserved;
-                  }
-                  else {
-                     from[idx] = from[idx-1] + shift;
-                     to  [idx] = to  [idx-1] + shift;
-                  }
-
-                  ++idx;
-               }
-            }            
-         });
-
-         // Calculate the new destination                               
-         const auto to_footer = self.GetGlobalHeap(newReserved);
-         const auto from_footer = self.GetGlobalHeap(oldReserved);
-
-         --idx;
-         if constexpr (not SHRINKING) {
-            // When newReserved is larger than reserved, stuff has to   
-            // move left to right, so it must be done in reverse so that
-            // we don't destroy any data. The newly formed gaps need    
-            // to be filled with zeroes.                                
-            while (idx) {
-               --idx;
-               const auto src_range = from[idx + 1] - from[idx];
-               LglsAssumeDev(src_range,
-                  "Empty ranges should've been omitted in the previous loop");
-                  
-               memmove(to_footer + to[idx], from_footer + from[idx], src_range);
-               const auto dst_range = to[idx + 1] - to[idx];
-               memset (to_footer + to[idx] + src_range, 0, dst_range - src_range);
-            }
-         }
-         else {
-            // When newReserved is smaller than reserved, stuff has to  
-            // move right to left. No gaps will be formed.              
-            for (size_t i = 0; i < idx; ++i) {
-               const auto src_range = from[i + 1] - from[i];
-               LglsAssumeDev(src_range,
-                  "Empty ranges should've been omitted in the previous loop");
-
-               memmove(to_footer + to[i], from_footer + from[i], src_range);
-            }
-         }
+         ThisCom::template RelocateHeapRequests<Id::First, true, SHRINKING, true>(
+            self, oldReserved, newReserved);
       }
 
       /// MARK: RemapLocalHeapRequests                                        
@@ -548,71 +581,8 @@ namespace Langulus::Annies::Component
       //TODO i've worked around this by using IndexedHashHeap instead of IndexedHashStack for sets and maps, for now
       template<Cid SID, bool SHRINKING, CT::Container C>
       void RemapLocalHeapRequests(this C& self, size_t const oldReserved, size_t const newReserved) {
-         [[maybe_unused]]
-         const auto indirect = self.template GetIndirections<SID>();
-
-         size_t from[C::template CountHeapFooterRequests<SID>() + 1];
-         size_t to  [C::template CountHeapFooterRequests<SID>() + 1];
-         size_t idx = 1;
-         from[0] = to[0] = 0;
-         
-         ForEach(typename C::ComponentList{}, [&]<class COM> {
-            if constexpr (requires { typename COM::HeapRequest; }) {
-               using R = typename COM::HeapRequest;
-               if constexpr (IsLocalFooterRequest<R> and COM::Id::template Contains<SID>) {
-                  size_t shift = sizeof(TypeOf<R>);
-                  if constexpr (R::AllocatedPerIndirection) {
-                     shift *= indirect;
-                     if (not shift)
-                        return;
-                  }
-
-                  if constexpr (R::AllocatedPerElement) {
-                     from[idx] = from[idx-1] + shift * oldReserved;
-                     to  [idx] = to  [idx-1] + shift * newReserved;
-                  }
-                  else {
-                     from[idx] = from[idx-1] + shift;
-                     to  [idx] = to  [idx-1] + shift;
-                  }
-
-                  ++idx;
-               }
-            }            
-         });
-
-         // Calculate the new destination                               
-         const auto to_footer = self.template GetLocalHeap<SID>(newReserved);
-         const auto from_footer = self.template GetLocalHeap<SID>(oldReserved);
-
-         --idx;
-         if constexpr (not SHRINKING) {
-            // When newReserved is larger than reserved, stuff has to   
-            // move left to right, so it must be done in reverse so that
-            // we don't destroy any data. The newly formed gaps need    
-            // to be filled with zeroes.                                
-            while (idx) {
-               --idx;
-               const auto src_range = from[idx + 1] - from[idx];
-               LglsAssumeDev(src_range,
-                  "Empty ranges should've been omitted in the previous loop");
-                  
-               memmove(to_footer + to[idx], from_footer + from[idx], src_range);
-               const auto dst_range = to[idx + 1] - to[idx];
-               memset (to_footer + to[idx] + src_range, 0, dst_range - src_range);
-            }
-         }
-         else {
-            // When newReserved is smaller than reserved, stuff has to  
-            // move right to left. No gaps will be formed.              
-            for (size_t i = 0; i < idx; ++i) {
-               const auto src_range = from[i + 1] - from[i];
-               LglsAssumeDev(src_range,
-                  "Empty ranges should've been omitted in the previous loop");
-
-               memmove(to_footer + to[i], from_footer + from[i], src_range);
-            }
-         }
+         ThisCom::template RelocateHeapRequests<SID, false, SHRINKING, true>(
+            self, oldReserved, newReserved);
       }
 
       /// MARK: TransferGlobalHeapRequests                                    
@@ -625,50 +595,8 @@ namespace Langulus::Annies::Component
       ///   @attention works on all relevant dimensions at once!              
       template<bool SHRINKING, CT::Container C>
       void TransferGlobalHeapRequests(this C& self, CT::Container auto const& oldSelf, size_t const oldReserved, size_t const newReserved) {
-         size_t from[C::template CountHeapFooterRequests<Id::First>() + 1];
-         size_t to  [C::template CountHeapFooterRequests<Id::First>() + 1];
-         size_t idx = 1;
-         from[0] = to[0] = 0;
-         
-         ForEach(typename C::ComponentList{}, [&]<class COM> {
-            if constexpr (requires { typename COM::HeapRequest; }) {
-               using R = typename COM::HeapRequest;
-               if constexpr (IsGlobalFooterRequest<R>) { //TODO maybe check for intersection?
-                  size_t shift = sizeof(TypeOf<R>);
-
-                  if constexpr (R::AllocatedPerElement) {
-                     from[idx] = from[idx-1] + shift * oldReserved;
-                     to  [idx] = to  [idx-1] + shift * newReserved;
-                  }
-                  else {
-                     from[idx] = from[idx-1] + shift;
-                     to  [idx] = to  [idx-1] + shift;
-                  }
-
-                  ++idx;
-               }
-            }            
-         });
-
-         // Calculate the new destination                               
-         const auto to_footer = self.GetGlobalHeap(newReserved);
-         const auto from_footer = oldSelf.GetGlobalHeap(oldReserved);
-
-         --idx;
-
-         for (size_t i = 0; i < idx; ++i) {
-            const auto src_range = from[i + 1] - from[i];
-            LglsAssumeDev(src_range,
-               "Empty ranges should've been omitted in the previous loop");
-
-            memcpy(to_footer + to[i], from_footer + from[i], src_range);
-
-            if constexpr (not SHRINKING) {
-               // Fill gaps with zeroes                                 
-               const auto dst_range = to[i + 1] - to[i];
-               memset (to_footer + to[i] + src_range, 0, dst_range - src_range);
-            }
-         }
+         ThisCom::template RelocateHeapRequests<Id::First, true, SHRINKING, false>(
+            oldSelf, oldReserved, newReserved);
       }
 
       /// MARK: TransferLocalHeapRequests                                     
@@ -680,58 +608,8 @@ namespace Langulus::Annies::Component
       //TODO i've worked around this by using IndexedHashHeap instead of IndexedHashStack for sets and maps, for now
       template<Cid SID, bool SHRINKING, CT::Container C>
       void TransferLocalHeapRequests(this C& self, CT::Container auto const& oldSelf, size_t const oldReserved, size_t const newReserved) {
-         [[maybe_unused]]
-         const auto indirect = self.template GetIndirections<SID>();
-
-         size_t from[C::template CountHeapFooterRequests<SID>() + 1];
-         size_t to  [C::template CountHeapFooterRequests<SID>() + 1];
-         size_t idx = 1;
-         from[0] = to[0] = 0;
-         
-         ForEach(typename C::ComponentList{}, [&]<class COM> {
-            if constexpr (requires { typename COM::HeapRequest; }) {
-               using R = typename COM::HeapRequest;
-               if constexpr (IsLocalFooterRequest<R> and COM::Id::template Contains<SID>) {
-                  size_t shift = sizeof(TypeOf<R>);
-                  if constexpr (R::AllocatedPerIndirection) {
-                     shift *= indirect;
-                     if (not shift)
-                        return;
-                  }
-
-                  if constexpr (R::AllocatedPerElement) {
-                     from[idx] = from[idx-1] + shift * oldReserved;
-                     to  [idx] = to  [idx-1] + shift * newReserved;
-                  }
-                  else {
-                     from[idx] = from[idx-1] + shift;
-                     to  [idx] = to  [idx-1] + shift;
-                  }
-
-                  ++idx;
-               }
-            }            
-         });
-
-         // Calculate the new destination                               
-         const auto to_footer = self.template GetLocalHeap<SID>(newReserved);
-         const auto from_footer = oldSelf.template GetLocalHeap<SID>(oldReserved);
-
-         --idx;
-   
-         for (size_t i = 0; i < idx; ++i) {
-            const auto src_range = from[i + 1] - from[i];
-            LglsAssumeDev(src_range,
-               "Empty ranges should've been omitted in the previous loop");
-
-            memmove(to_footer + to[i], from_footer + from[i], src_range);
-
-            if constexpr (not SHRINKING) {
-               // Fill gaps with zeroes                                 
-               const auto dst_range = to[i + 1] - to[i];
-               memset (to_footer + to[i] + src_range, 0, dst_range - src_range);
-            }
-         }
+         ThisCom::template RelocateHeapRequests<SID, false, SHRINKING, false>(
+            oldSelf, oldReserved, newReserved);
       }
 
       /// MARK: RemapDimension                                                
@@ -759,7 +637,7 @@ namespace Langulus::Annies::Component
       ///   @attention changes the reserved count (if changeable)             
       template<CT::Container C>
       void RemapAllHeapRequests(this C& self, size_t const newReserved) {
-         constexpr bool HasFooters = C::template CountHeapFooterRequests<Id::First>() > 0;
+         constexpr bool HasFooters = HasHeapFooters<C>();
          if constexpr (HasFooters or Id::Count > 1) {
             const auto oldReserved = self.GetReserved();
             LglsAssumeDev(newReserved != oldReserved,
@@ -811,7 +689,7 @@ namespace Langulus::Annies::Component
       ///   @attention changes the reserved count (if changeable)             
       template<CT::Container C>
       void TransferAllHeapRequests(this C& self, CT::Container auto const& oldSelf, size_t const newReserved) {
-         if constexpr (C::template CountHeapFooterRequests<Id::First>() > 0) {
+         if constexpr (HasHeapFooters<C>()) {
             const auto oldReserved = oldSelf.GetReserved();
             LglsAssumeDev(newReserved != oldReserved,
                "Should be called only when different");
@@ -988,8 +866,7 @@ namespace Langulus::Annies::Component
          });
 
          //TODO just copy these along with elements in the above Id::ForEach if oldReserved and newReserved are the same
-         if constexpr (C1::template CountHeapFooterRequests<Id::First>() > 0
-         and           C2::template CountHeapFooterRequests<Id::First>() > 0) {
+         if constexpr (HasHeapFooters<C1>() and HasHeapFooters<C2>()) {
             size_t const oldReserved = from.GetReserved();
             size_t const newReserved = self.GetReserved();
             Id::ForEach([&]<Cid D> {
