@@ -46,9 +46,11 @@ namespace Langulus::Annies::Component
          constexpr auto providers = self.FindProviders(Id{});
          size_t accumulated_count = 0;
          ForEach(providers, [&self, &accumulated_count]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            accumulated_count += self.C::GetRaw()->GetCountDeep(DEPTH);
+            accumulated_count += getRaw(self)->GetCountDeep(DEPTH);
          });
          return accumulated_count;
       }
@@ -58,9 +60,11 @@ namespace Langulus::Annies::Component
          constexpr auto providers = self.FindProviders(Id{});
          size_t accumulated_reserve = 0;
          ForEach(providers, [&self, &accumulated_reserve]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            accumulated_reserve += self.C::GetRaw()->GetReservedDeep(DEPTH);
+            accumulated_reserve += getRaw(self)->GetReservedDeep(DEPTH);
          });
          return accumulated_reserve;
       }
@@ -70,9 +74,11 @@ namespace Langulus::Annies::Component
       bool IsEmpty(this auto const& self) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          return ForEachAnd(providers, [&self]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->IsEmpty();
+            return getRaw(self)->IsEmpty();
          });
       }
 
@@ -87,9 +93,11 @@ namespace Langulus::Annies::Component
       bool IsMissingDeep(this auto const& self) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          return ForEachOr(providers, [&self]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->IsMissingDeep(DEPTH);
+            return getRaw(self)->IsMissingDeep(DEPTH);
          });
       }
 
@@ -98,9 +106,11 @@ namespace Langulus::Annies::Component
       bool IsExecutable(this auto const& self, size_t depth = -1) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          return ForEachOr(providers, [&self,&depth]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->IsExecutable(depth + DEPTH);
+            return getRaw(self)->IsExecutable(depth + DEPTH);
          });
       }
 
@@ -108,9 +118,11 @@ namespace Langulus::Annies::Component
       void Reset(this auto& self) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          ForEach(providers, [&self]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->Reset();
+            return getRaw(self)->Reset();
          });
       }
 
@@ -118,9 +130,11 @@ namespace Langulus::Annies::Component
       void Clear(this auto& self) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          ForEach(providers, [&self]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            return self.C::GetRaw()->Clear();
+            return getRaw(self)->Clear();
          });
       }
 
@@ -129,10 +143,13 @@ namespace Langulus::Annies::Component
       bool operator == (this SELF const& self, SELF const& other) noexcept {
          constexpr auto providers = self.FindProviders(Id{});
          return ForEachAnd(providers, [&self,&other]<class C> noexcept {
-            static_assert(CT::Deep<decltype(self.C::GetRaw())>,
+            //WORKAROUND G++ templated base access not working          
+            auto getRaw = &C::template GetRaw<C::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<C>());
-            const auto& lhs = *self.C::GetRaw();
-            const auto& rhs = *other.C::GetRaw();
+            const auto& lhs = *getRaw(self);
+            const auto& rhs = *getRaw(other);
+
             if constexpr (CT::Map<decltype(lhs)>) {
                if (lhs.GetCount() != rhs.GetCount())
                   return false;
@@ -187,12 +204,13 @@ namespace Langulus::Annies::Component
          constexpr auto providers = self.FindProviders(Id{});
          Cid selected = unsigned(-1);
          ForEachAnd(providers, [&self,&index,&selected]<class P> noexcept {
-            static_assert(CT::Deep<decltype(self.P::GetRaw())>,
+            auto getRaw = &P::template GetRaw<P::Id::First, decltype(self)>;
+            static_assert(CT::Deep<decltype(getRaw(self))>,
                "Non-deep provider marked as relevant: " + CppNameOf<P>());
 
             if constexpr (DEPTH == 0) {
                // No need to browse beyond the immediate providers      
-               size_t const provider_count = self.P::GetRaw()->GetCount();
+               size_t const provider_count = getRaw(self)->GetCount();
                if (provider_count and index < provider_count) {
                   selected = P::Id::First;
                   return false;
@@ -203,7 +221,7 @@ namespace Langulus::Annies::Component
             else {
                // We need to browse deeper into the provider contents   
                (void) selected;
-               return BrowseCompositeInner(*self.P::GetRaw(), DEPTH - 1, index);
+               return BrowseCompositeInner(*getRaw(self), DEPTH - 1, index);
             }
          });
          LglsAssumeDev(selected != unsigned(-1), "Index out of range");
