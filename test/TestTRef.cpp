@@ -29,6 +29,8 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
    using E = TypeOf<T>;
    using ScopedE = typename TestType::Second;
    constexpr bool Managed = ScopedE::Managed;
+   // Emergent ownership can find allocations from raw pointers only in managed builds.
+   constexpr bool TracksRawAllocation = LANGULUS_FEATURE(MANAGED_MEMORY);
 
    static_assert(T::CountHeapProviders() == 0);
    static_assert(not CT::HeapAllocated<T>);
@@ -72,7 +74,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
          REQUIRE(*pointer == raw3.element);
 
          if constexpr (Managed)
-            REQUIRE(raw3.entries[0]->GetUses() == 2);
+            REQUIRE(raw3.entries[0]->GetUses() == (TracksRawAllocation ? 2 : 1));
 
          //REQUIRE(pointer.GetEntries());
          //REQUIRE(pointer.GetEntries()[0]->GetUses() == 1);
@@ -89,7 +91,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
          REQUIRE(*pointer2 == raw3.element);
 
          if constexpr (Managed)
-            REQUIRE(raw3.entries[0]->GetUses() == 3);
+            REQUIRE(raw3.entries[0]->GetUses() == (TracksRawAllocation ? 3 : 1));
 
          /*REQUIRE(pointer.GetEntries());
          REQUIRE(pointer2.GetEntries());
@@ -108,7 +110,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
          REQUIRE(*pointer2 == raw3.element);
 
          if constexpr (Managed)
-            REQUIRE(raw3.entries[0]->GetUses() == 2);
+            REQUIRE(raw3.entries[0]->GetUses() == (TracksRawAllocation ? 2 : 1));
 
          /*REQUIRE_FALSE(pointer.GetEntries());
          REQUIRE(pointer2.GetEntries());
@@ -138,7 +140,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
 
          if constexpr (Managed) {
             REQUIRE(raw3.entries[0]->GetUses() == 1);
-            REQUIRE(raw5.entries[0]->GetUses() == 3);
+            REQUIRE(raw5.entries[0]->GetUses() == (TracksRawAllocation ? 3 : 1));
          }
 
          /*REQUIRE(pointer2.GetEntries());
@@ -159,7 +161,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
 
          if constexpr (Managed) {
             REQUIRE(raw3.entries[0]->GetUses() == 1);
-            REQUIRE(raw5.entries[0]->GetUses() == 2);
+            REQUIRE(raw5.entries[0]->GetUses() == (TracksRawAllocation ? 2 : 1));
          }
 
          /*#if LANGULUS_FEATURE(MANAGED_MEMORY)
@@ -180,7 +182,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
 
          if constexpr (Managed) {
             REQUIRE(raw3.entries[0]->GetUses() == 1);
-            REQUIRE(raw5.entries[0]->GetUses() == 2);
+            REQUIRE(raw5.entries[0]->GetUses() == (TracksRawAllocation ? 2 : 1));
          }
 
          /*#if LANGULUS_FEATURE(MANAGED_MEMORY)
