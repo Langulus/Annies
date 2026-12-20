@@ -36,6 +36,21 @@ namespace Langulus::Annies
 #endif
 }
 
+TEST_CASE_TEMPLATE("Cloned pair pointer identity is independent of pointee bytes", T,
+   Pair, TPair<uintptr_t*, uintptr_t*>
+) {
+   uintptr_t unrelated1 = 0;
+   uintptr_t unrelated2 = 0;
+   uintptr_t value1 = reinterpret_cast<uintptr_t>(&unrelated1);
+   uintptr_t value2 = reinterpret_cast<uintptr_t>(&unrelated2);
+   auto pointer1 = &value1;
+   auto pointer2 = &value2;
+   T cloned {Piecewise, Clone(pointer1), Clone(pointer2)};
+
+   Pair_CheckClonedPointer<0>(cloned, pointer1, &unrelated1);
+   Pair_CheckClonedPointer<1>(cloned, pointer2, &unrelated2);
+}
+
 
 TEST_CASE_TEMPLATE("Test piecewise-constructed Pair/TPair", TestType
    // Elements are not allocated by the memory manager                  
@@ -1056,12 +1071,8 @@ TEST_CASE_TEMPLATE("Test piecewise-constructed Pair/TPair", TestType
          contains_full(pack_copied);
 
          if constexpr (CT::Sparse<E1, E2>) {
-            REQUIRE      (*pack_cloned.template GetDense<0>().template As<Decay<E1>>() == DenseCast(*originalElement1));
-            REQUIRE      (*pack_cloned.template GetDense<1>().template As<Decay<E2>>() == DenseCast(*originalElement2));
-            REQUIRE_FALSE(*pack_cloned.template GetDense<0>().template As<E1>() == *originalElement1);
-            REQUIRE_FALSE(*pack_cloned.template GetDense<1>().template As<E2>() == *originalElement2);
-            REQUIRE_FALSE(*pack_cloned.template GetDense<0>().template As<E1>() == *e1);
-            REQUIRE_FALSE(*pack_cloned.template GetDense<1>().template As<E2>() == *e2);
+            Pair_CheckClonedPointer<0>(pack_cloned, *originalElement1, *e1);
+            Pair_CheckClonedPointer<1>(pack_cloned, *originalElement2, *e2);
          }
          else contains_full(pack_cloned);
 

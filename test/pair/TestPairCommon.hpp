@@ -386,6 +386,13 @@ void Pair_VerifyAccessorInterface(T const& pack, I1&&, I2&&) {
    }
 }
 
+template<Cid SID, CT::Sparse E, CT::Container T>
+void Pair_CheckClonedPointer(T const& pack, E const& original, E const& other) {
+   REQUIRE(*pack.template GetDense<SID>().template As<Decay<E>>() == DenseCast(original));
+   REQUIRE_FALSE((pack.template As<E, SID>() == original));
+   REQUIRE_FALSE((pack.template As<E, SID>() == other));
+}
+
 /// MARK: ContainsOne                                                         
 template<CT::Container T, CT::Intent IK, CT::Intent IV> requires CT::NoIntent<T>
 void Pair_CheckState_ContainsOne(T const& pack, IK&& key_with_intent, IV&& val_with_intent, int uses = 1) {
