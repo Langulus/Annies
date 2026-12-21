@@ -8,6 +8,26 @@
 #include "TestPairCommon.hpp"
 
 
+namespace
+{
+   template<class T, class Enabled>
+   concept KeepsEnabledComponent = CT::Component<T>
+      and ::std::derived_from<T, Enabled>
+      and not requires { T::SkipThisComponent; };
+
+   using ShallowOwner = Com::OwnershipStack<Com::StrongOwnership, 1>;
+   using StackProvider = Com::Stack<int, 0>;
+   using TypeProvider = Com::TypedStatic<DMeta, int, 1>;
+
+   static_assert(KeepsEnabledComponent<
+      Com::Multiown<Com::DisabledComponent<>, ShallowOwner>, ShallowOwner>);
+   static_assert(KeepsEnabledComponent<
+      Com::Multiprovider<StackProvider, Com::DisabledComponent<>>, StackProvider>);
+   static_assert(KeepsEnabledComponent<
+      Com::Multitype<Com::DisabledComponent<>, TypeProvider>, TypeProvider>);
+}
+
+
 namespace Langulus::Annies  
 {
    // Explicit instantiation for using extern templates in other tests  

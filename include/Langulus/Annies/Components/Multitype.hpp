@@ -27,9 +27,9 @@ namespace Langulus::Annies::Component
       static constexpr bool SkipThisComponent = true;
    };
 
-   /// Multitype with a single component just acts like it                    
+   /// Inherit only the enabled component, not the skip markers of others.    
    template<CT::Component...TN> requires (CountEnabled<TN...> == 1)
-   struct Multitype<TN...> : TN... {};
+   struct Multitype<TN...> : EnabledComponents<TN...>::First {};
 
    ///                                                                        
    /// Combines multiple type components into a unified interface to combat   
@@ -39,7 +39,7 @@ namespace Langulus::Annies::Component
    struct LANGULUS_EBCO Multitype<TN...> : TN... {
       using CTTI_Component = Yup;
       using CTTI_ReflectAs = void;
-      using Subcomponents  = decltype(Discard(Types<TN...>{},  []<class C> static { return requires { C::SkipThisComponent; }; }));
+      using Subcomponents  = EnabledComponents<TN...>;
       using Id             = decltype(Extract(Subcomponents{}, []<class C> static { return typename C::Id{}; }));
       using CTTI_Typed     = decltype(Extract(Subcomponents{}, []<class C> static { return Types<TypeOf<C>>{}; }));
 

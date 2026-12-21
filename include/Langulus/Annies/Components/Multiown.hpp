@@ -26,9 +26,9 @@ namespace Langulus::Annies::Component
       static constexpr bool SkipThisComponent = true;
    };
 
-   /// Multiown with a single component just acts like it                     
+   /// Inherit only the enabled component, not the skip markers of others.    
    template<CT::Component...TN> requires (CountEnabled<TN...> == 1)
-   struct Multiown<TN...> : TN... {};
+   struct Multiown<TN...> : EnabledComponents<TN...>::First {};
 
    ///                                                                        
    /// Combines multiple ownership components into a unified interface to     
@@ -38,7 +38,7 @@ namespace Langulus::Annies::Component
    struct LANGULUS_EBCO Multiown<TN...> : TN... {
       using CTTI_Component = Yup;
       using CTTI_ReflectAs = void;
-      using Subcomponents  = decltype(Discard(Types<TN...>{},  []<class C> static { return requires { C::SkipThisComponent; }; }));
+      using Subcomponents  = EnabledComponents<TN...>;
       using Id             = decltype(Extract(Subcomponents{}, []<class C> static { return typename C::Id{}; }));
 
       static_assert(ForEachIndexedAnd(Subcomponents{}, []<class C, size_t I> {

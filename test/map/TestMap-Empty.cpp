@@ -10,6 +10,13 @@
 
 namespace Langulus::Annies  
 {
+   template<class T>
+   concept KeepsDeepOwnership = CT::OwnedDeepStrong<T>
+      and not requires { T::SkipThisComponent; };
+
+   static_assert(KeepsDeepOwnership<TMapSorted<Real, int*>>);
+   static_assert(KeepsDeepOwnership<TMapUnsorted<int*, Real>>);
+
    // Explicit instantiation for using extern templates in other tests  
    template struct TMap<Text,   Text>;
    template struct TMap<int,    int>;

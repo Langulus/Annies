@@ -137,10 +137,11 @@ namespace Langulus::Annies::Component
    };
 
    template<CT::Component...CN>
-   constexpr size_t CountEnabled = decltype(Discard(Types<CN...>{},
-      []<class C> static {
-         return requires { C::SkipThisComponent; }; })
-      )::Count;
+   using EnabledComponents = decltype(Discard(Types<CN...>{},
+      []<class C> static { return requires { C::SkipThisComponent; }; }));
+
+   template<CT::Component...CN>
+   constexpr size_t CountEnabled = EnabledComponents<CN...>::Count;
 }
 
 namespace Langulus::CT
