@@ -891,6 +891,21 @@ namespace Langulus::Annies::Component
          });
       }
 
+      /// Empty movable heaps retain capacity only for same-type ownership transfers.
+      template<class TO, Cid SID = 0, CT::Intent I> requires CT::Container<I>
+      static constexpr bool TransfersEmptyHeap(I const& intent) noexcept {
+         using FROM = Decvq<Deref<Deint<I>>>;
+         if constexpr (CT::Moved<I> or CT::Abandoned<I>) {
+            if constexpr (CT::HasImmovableHeap<I>)
+               return intent->template GetAllocation<SID>() != nullptr;
+            else if constexpr (Exact<TO, FROM> and CT::OwnedStrong<FROM>
+            and FROM::CountHeapProviders() == 1 and FROM::CanBeDisowned
+            and requires { intent->template GetAllocation<SID>(); })
+               return not intent->IsDisowned() and intent->template GetAllocation<SID>() != nullptr;
+         }
+         return false;
+      }
+
       /// MARK: Absorb                                                        
       /// Call ConstructFrom in all components that implement it.             
       /// Fallback to ConstructDefault otherwise.                             
@@ -928,7 +943,8 @@ namespace Langulus::Annies::Component
             // Make sure we disown an abandoned container at the end    //TODO combine branches
             // If container is not disownable, it is every component's  
             // responsibility to remain in a disowned state.            
-            if (not from.IsEmpty()) {
+            if (not from.IsEmpty() or (not CT::HasImmovableHeap<I>
+            and TransfersEmptyHeap<SELF>(FWDIntent(intent)))) {
                if_available(from.EnableDisowned());
             }
          }

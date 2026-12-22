@@ -9,6 +9,65 @@
 #include "../handle/TestHandleCommon.hpp"
 
 
+TEST_CASE("Empty reserved Text transfers its allocation") {
+   for (bool abandon : {false, true}) {
+      CAPTURE(abandon);
+      Allocation const* allocation = nullptr;
+      size_t capacity = 0;
+      {
+         auto text = [&] {
+            Text source;
+            source.Reserve(16);
+            allocation = source.GetAllocation();
+            capacity = source.GetReserved();
+            REQUIRE(allocation);
+            if (abandon)
+               return Text {Abandon(source)};
+            return Text {Move(source)};
+         }();
+         REQUIRE(text.IsEmpty());
+         REQUIRE(text.GetAllocation() == allocation);
+         REQUIRE(text.GetReserved() == capacity);
+         REQUIRE(text.GetUses() == 1);
+         text += "test";
+         REQUIRE(text == "test");
+         REQUIRE(text.GetAllocation() == allocation);
+      }
+
+      REQUIRE_FALSE(Allocator::CollectGarbage());
+   }
+}
+
+TEST_CASE("Growing an empty reserved Text handles both reallocation paths") {
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+
+   SUBCASE("A fixed-size pool needs a larger entry") {
+      Text text;
+      text.Reserve(1);
+      const auto capacity = text.GetReserved();
+      text.Reserve(capacity + 1);
+      REQUIRE(text.IsEmpty());
+      REQUIRE(text.GetReserved() > capacity);
+      text += "test";
+      REQUIRE(text == "test");
+   }
+
+   #if LANGULUS_FEATURE(MANAGED_MEMORY)
+   SUBCASE("A variable-size pool grows the entry in place") {
+      Text text;
+      text.Reserve(511);
+      const auto allocation = text.GetAllocation();
+      const auto capacity = text.GetReserved();
+      text.Reserve(capacity + 1);
+      REQUIRE(text.GetAllocation() == allocation);
+      REQUIRE(text.GetReserved() > capacity);
+   }
+   #endif
+
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
+
+
 //TODO char* std::string_view std::string std::array<char> Literal
 
 TEST_CASE_TEMPLATE("Test empty Text", TestType

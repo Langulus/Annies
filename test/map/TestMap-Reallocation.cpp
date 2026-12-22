@@ -195,6 +195,29 @@ namespace
    }
 }
 
+TEST_CASE("Abandoning an empty reserved map preserves its usable capacity") {
+   Allocation const* allocation = nullptr;
+   size_t capacity = 0;
+   {
+      auto map = [&] {
+         TMap<int, int> source;
+         source.Reserve(16);
+         allocation = source.GetAllocation();
+         capacity = source.GetReserved();
+         REQUIRE(allocation);
+         return TMap<int, int> {Abandon(source)};
+      }();
+      REQUIRE(map.IsEmpty());
+      REQUIRE(map.GetReserved() == capacity);
+      REQUIRE(map.GetAllocation() == allocation);
+      map.Merge(1, 2);
+      REQUIRE(map.Find(1).GetVal() == 2);
+      REQUIRE(map.GetAllocation() == allocation);
+   }
+
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
+
 TEST_CASE("Local footer offsets traverse nested components") {
    constexpr auto first = FooterTestContainer::GetHeapFooterOffset<FooterTestFirst, 0>(8, 3);
    constexpr auto second = FooterTestContainer::GetHeapFooterOffset<FooterTestSecond, 0>(8, 3);

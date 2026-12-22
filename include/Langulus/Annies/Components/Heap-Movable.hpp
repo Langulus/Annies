@@ -88,17 +88,9 @@ namespace Langulus::Annies::Component
       void ConstructFrom(this C& self, I&& intent, size_t reserve = 0) {
          using IT = Decvq<Deref<Deint<I>>>;
          decltype(auto) from = LglsFwd(intent.what);
-         if (from.IsEmpty()) {
-            if constexpr (CT::HasImmovableHeap<I> and (CT::Moved<I> or CT::Abandoned<I>)) {
-               if (not from.template GetAllocation<Id::First>()) {
-                  ThisCom::SetHeapInner(nullptr);
-                  return;
-               }
-            }
-            else {
-               ThisCom::SetHeapInner(nullptr);
-               return;
-            }
+         if (from.IsEmpty() and not self.template TransfersEmptyHeap<C, Id::First>(intent)) {
+            ThisCom::SetHeapInner(nullptr);
+            return;
          }
 
          size_t count = from.GetCount();
@@ -260,11 +252,7 @@ namespace Langulus::Annies::Component
                return;
             }
 
-            //                                                          
-            // Reallocate                                               
-            C previous {Abandon {self}};
-            if_available(self.DisableDisowned());
-
+            // Keep ownership unchanged until reallocation succeeds.
             #if LANGULUS_FEATURE(MANAGED_MEMORY)
                auto reallocated = Allocator::Reallocate(self.template GetType<SID>(), request.mTotalBytes, al);
             #else
@@ -272,9 +260,11 @@ namespace Langulus::Annies::Component
             #endif
             LglsAssert(reallocated, "Out of memory");
 
-            self.template SetAllocationInner<SID>(reallocated);
-
             if (reallocated != al) {
+               C previous {Abandon {self}};
+               if_available(self.DisableDisowned());
+               self.template SetAllocationInner<SID>(reallocated);
+
                // Memory moved, and we should move all elements with    
                // it. We're moving to new memory, so no reverse is      
                // required. Footers are transferred first, so that the  
@@ -306,15 +296,7 @@ namespace Langulus::Annies::Component
                   }
                }
             }
-            else {
-               // Memory didn't move, make sure we don't free anything  
-               LglsAssumeDev(self.template GetAllocationInner<SID>() == reallocated,
-                  "Allocation pointer should still be the same");
-
-               if_available(previous.EnableDisowned())
-               else previous.SetCountInner(0);
-               self.RemapAllHeapRequests(request.mReserved);
-            }
+            else self.RemapAllHeapRequests(request.mReserved);
          }
       }
 
