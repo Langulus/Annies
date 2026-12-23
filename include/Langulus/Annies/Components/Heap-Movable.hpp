@@ -204,7 +204,7 @@ namespace Langulus::Annies::Component
          #endif
          LglsAssert(al, "Out of memory");
          
-         ThisCom::SetHeapInner(static_cast<void*>(al->GetBlockStart() + request.mHeaderBytes));
+         ThisCom::SetHeapInner(request.GetDataStart(al->GetBlockStart()));
          self.template SetAllocationInner<SID>(al);
          if_available(self.SetReservedInner(request.mReserved));
          Id::ForEach([&self]<Cid D>{
@@ -273,7 +273,7 @@ namespace Langulus::Annies::Component
                // moving elements. Abandoning elements zeroes the source
                // entries, so transferring footers afterwards would lose
                // them.                                                 
-               ThisCom::SetHeapInner(static_cast<void*>(reallocated->GetBlockStart() + request.mHeaderBytes));
+               ThisCom::SetHeapInner(request.GetDataStart(reallocated->GetBlockStart()));
                self.TransferAllHeapRequests(previous, request.mReserved);
 
                if (previous.GetCount()) {

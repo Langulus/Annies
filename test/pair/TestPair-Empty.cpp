@@ -27,6 +27,47 @@ namespace
       Com::Multitype<Com::DisabledComponent<>, TypeProvider>, TypeProvider>);
 }
 
+namespace PairTest
+{
+   struct MixedAlignmentKey {
+      uint32_t mWords[3];
+   };
+
+   struct alignas(Alignment < 64 ? 64 : 2 * Alignment) MixedAlignmentValue {
+      uint32_t mWord;
+   };
+
+   using MixedAlignmentPair = TPair<MixedAlignmentKey, MixedAlignmentValue>;
+}
+
+TEST_CASE_TEMPLATE("Pair keeps mixed-alignment members inside its shared heap",
+   T, Pair, PairTest::MixedAlignmentPair
+) {
+   using namespace PairTest;
+   const T pair {Piecewise, MixedAlignmentKey {{1, 2, 3}}, MixedAlignmentValue {42}};
+   const auto* allocation = pair.GetAllocation();
+   REQUIRE(allocation);
+
+   const auto* key = pair.template GetRawAs<MixedAlignmentKey, 0>();
+   const auto* value = pair.template GetRawAs<MixedAlignmentValue, 1>();
+   const auto begin = reinterpret_cast<uintptr_t>(allocation->GetBlockStart());
+   const auto keyAddress = reinterpret_cast<uintptr_t>(key);
+   const auto valueAddress = reinterpret_cast<uintptr_t>(value);
+   constexpr auto alignment = alignof(MixedAlignmentValue);
+   constexpr auto valueOffset = Align(sizeof(MixedAlignmentKey), alignment);
+   constexpr auto payloadBytes = valueOffset + sizeof(MixedAlignmentValue);
+   const auto capacity = size_t(allocation->GetSize());
+
+   REQUIRE(keyAddress >= begin);
+   REQUIRE(keyAddress % alignment == 0);
+   REQUIRE(valueAddress == keyAddress + valueOffset);
+   REQUIRE(valueAddress - begin + sizeof(MixedAlignmentValue) <= capacity);
+   // The allocator may return a block aligned only to Alignment.
+   REQUIRE(payloadBytes + alignment - Alignment <= capacity);
+   REQUIRE(key->mWords[2] == 3);
+   REQUIRE(value->mWord == 42);
+}
+
 
 namespace Langulus::Annies  
 {

@@ -10,6 +10,7 @@
 #include <Langulus/CT/Contiguous.hpp>
 #include <Langulus/CT/Akin.hpp>
 #include <Langulus/CT/Typed.hpp>
+#include <Langulus/Utils/Align.hpp>
 #include <Langulus/Utils/Tuple.hpp>
 #include <Langulus/Utils/Types.hpp>
 #include <Langulus/Utils/Pot.hpp>
@@ -128,12 +129,16 @@ namespace Langulus::Annies::Component
    template<class C1, class...CN>
    concept DimensionMatch = (Same<Dimensions<C1>, Dimensions<CN>> and ...);
 
-   /// A simple request for allocating memory, which includes heap            
-   /// byte size, number of reserved elements, and header/footer offsets.     
+   /// A heap request records the allocation size, reserve, and data start.   
    struct Request {
       pot_t  mTotalBytes;
       size_t mHeaderBytes;
       size_t mReserved;
+      size_t mDataAlignment = 1;
+
+      auto GetDataStart(uint8_t* block) const noexcept -> void* {
+         return Align(block + mHeaderBytes, mDataAlignment);
+      }
    };
 
    template<CT::Component...CN>

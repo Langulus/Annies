@@ -322,9 +322,13 @@ namespace Langulus::Annies::Component
          }
 
          Request result;
+         const auto firstAlignment = size_t(self.template GetAlignment<Id::First>());
          result.mHeaderBytes = C::template DefineHeapHeader<Id::First>();
-         result.mHeaderBytes = Align(result.mHeaderBytes, self.template GetAlignment<Id::First>());
-         size_t total = result.mHeaderBytes;
+         if constexpr (Shared)
+            result.mDataAlignment = firstAlignment;
+         else
+            result.mHeaderBytes = Align(result.mHeaderBytes, firstAlignment);
+         size_t total = 0;
 
          if constexpr (C::template CountHeapFooterRequests<Id::First>()) {
             // When there are footer requests (heap requests that       
@@ -366,24 +370,39 @@ namespace Langulus::Annies::Component
             }
          }
 
-         // Add space for any additional dimensions, with alignment     
+         // Lay out dimensions relative to the aligned data start.      
          Values<ENTRYN::Id...>::ForEach([&]<Cid i>{
+            size_t alignment, stride, indirects;
             if constexpr (CT::TypeErased<C>) {
                const auto T = self.template GetType<i>();
                LglsAssumeDev(T, "Requesting allocation size for an untyped container");
-               total = Align(total, T.GetAlignment());
-               total += reserve * T.GetSize();
-               total += C::template DefineHeapFooter<i>(reserve, T.GetIndirections());
+               alignment = size_t(T.GetAlignment());
+               stride = T.GetSize();
+               indirects = T.GetIndirections();
             }
             else {
                using T = TypeOf<C, i>;
-               total = Align(total, alignof(T));
-               total += reserve * sizeof(T);
-               total += C::template DefineHeapFooter<i>(reserve, IndirectsOf<T>);
+               alignment = alignof(T);
+               stride = sizeof(T);
+               indirects = IndirectsOf<T>;
             }
+            result.mDataAlignment = ::std::max(result.mDataAlignment, alignment);
+            total = Align(total, alignment) + reserve * stride;
+            total += C::template DefineHeapFooter<i>(reserve, indirects);
          });
 
          total += C::template DefineHeapFooterGlobal<Id::First>(reserve);
+         if constexpr (Shared) {
+            // The allocator aligns the block for the first dimension.  
+            // Reserve enough padding for the worst possible block     
+            // address when aligning the data past the header.         
+            const auto blockAlignment = ::std::min(result.mDataAlignment,
+               ::std::max(size_t(Alignment), firstAlignment));
+            total += Align(result.mHeaderBytes, blockAlignment)
+                  + result.mDataAlignment - blockAlignment;
+         }
+         else total += result.mHeaderBytes;
+
          result.mTotalBytes = Roof2(total);
          result.mReserved = reserve;
          return result;
