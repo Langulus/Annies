@@ -8,6 +8,18 @@
 #include "TestBytesCommon.hpp"
 #include "../handle/TestHandleCommon.hpp"
 
+TEST_CASE("Replacing byte sequences preserves embedded zeroes") {
+   const uint8_t input[] {1, 0, 1, 0, 2};
+   const uint8_t match[] {1, 0};
+   const uint8_t replacement[] {9, 8, 7};
+   const uint8_t expected[] {9, 8, 7, 9, 8, 7, 2};
+   const auto bytes = Bytes::FromBytes(input, sizeof(input));
+   const auto result = bytes.Replace(Bytes::FromBytes(match, sizeof(match)),
+                                     Bytes::FromBytes(replacement, sizeof(replacement)));
+   REQUIRE(result == Bytes::FromBytes(expected, sizeof(expected)));
+   REQUIRE(bytes == Bytes::FromBytes(input, sizeof(input)));
+}
+
 
 TEST_CASE_TEMPLATE("Test empty Bytes", TestType
    // Elements are not allocated by the memory manager                  

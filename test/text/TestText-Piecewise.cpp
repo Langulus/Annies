@@ -6,6 +6,20 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "TestTextCommon.hpp"
+#include <Langulus/Path.hpp>
+#include <string_view>
+
+TEST_CASE_TEMPLATE("Replacing sequences in piecewise text", T, Text, Path) {
+   const T input {Piecewise, 'a', '\n', 'b', '\0', 'b'};
+   const auto escaped = input.Replace('\n', "\\n");
+   REQUIRE(escaped.GetCount() == 6);
+   REQUIRE(std::string(escaped) == std::string("a\\nb\0b", 6));
+   REQUIRE(escaped.GetRaw()[escaped.GetCount()] == '\0');
+
+   const auto replaced = input.Replace(std::string_view {"b\0b", 3}, "!");
+   REQUIRE(std::string(replaced) == "a\n!");
+   REQUIRE(std::string(input) == std::string("a\nb\0b", 5));
+}
 
 
 TEST_CASE("Real stringification rounds the significand without changing the exponent") {

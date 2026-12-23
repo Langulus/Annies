@@ -484,69 +484,6 @@ namespace Langulus::Annies
          return Matches(Text {token}) == token.size();
       }
 
-      /// MARK: Replace                                                       
-      /// Replace every occurence of 'what' with the provided string          
-      ///   @param what characters/strings to search for                      
-      ///   @param with characters/strings to replace with                    
-      ///   @return a new container with the text replaced                    
-      template<class C>
-      C Replace(this C const& self, CT::Text auto const& what, CT::Text auto const& with) { //TODO maybe move to insertion/removal components? make generic?
-         const Text pattern     {Disown(what)};
-         const Text replacement {Disown(with)};
-         if (self.IsEmpty() or pattern.IsEmpty())
-            return self;
-
-         Text result;
-         result.Reserve(self.GetCount()); // Not exact, but a good heuristic 
-
-         size_t copyStart = 0, copyEnd = 0;
-         for (size_t i = 0; i <= self.GetCount() - pattern.GetCount(); ++i) {
-            const auto matches = self.SelectInner(i, self.GetCount() - i).Matches(pattern);
-            if (matches == pattern.GetCount()) {
-               // Found a match, replace it                             
-               const auto copy = copyEnd - copyStart;
-               const auto newr = result.GetCount() + copy + replacement.GetCount();
-               if (result.GetReserved() < newr)
-                  result.Reserve(newr);
-
-               auto segment = result.GetRaw() + result.GetCount();
-               if (copy) {
-                  memcpy(
-                     segment,
-                     self.GetRaw() + copyStart,
-                     copy
-                  );
-                  segment += copy;
-               }
-
-               memcpy(
-                  segment,
-                  replacement.GetRaw(),
-                  replacement.GetCount()
-               );
-
-               result.GetCountInner() = newr;
-               copyStart = copyEnd = i + matches;
-               i += matches - 1;
-            }
-            else ++copyEnd;
-         }
-
-         // Account for any leftover                                    
-         const auto copy = copyEnd - copyStart;
-         if (copy) {
-            memcpy(
-               result.GetRaw() + result.GetCount(),
-               self.GetRaw() + copyStart,
-               copy
-            );
-            result.GetCountInner() += copy;
-         }
-
-         *(result.GetRaw() + result.GetCount()) = '\0';
-         return result;
-      }
-
       /// Make all letters lowercase                                          
       ///   @return a new text container with all letter made lowercase       
       template<class C>

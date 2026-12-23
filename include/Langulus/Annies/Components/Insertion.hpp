@@ -20,6 +20,7 @@
 #include <Langulus/CT/Serializer.hpp>
 #include <Langulus/CT/Deep.hpp>
 #include <Langulus/CT/NullTerminated.hpp>
+#include <Langulus/CT/Text.hpp>
 #include <type_traits>
 
 
@@ -127,6 +128,63 @@ namespace Langulus::Annies::Component
       }*/
 
    public:
+      /// Replace non-overlapping occurrences of a sequence, from left to     
+      /// right. An empty pattern leaves the container unchanged.             
+      ///   @param what sequence to search for                                
+      ///   @param with sequence to insert for each match                     
+      ///   @return a new container with the replacements                     
+      template<CT::IndexedLinearly C, class W, class R>
+      requires (CT::ContainsMany<C> and not CT::Multidimensional<C> and (
+         (CT::NullTerminated<C> and CT::Text<C, W, R>)
+         or (CT::IndexedLinearly<W, R> and CT::ContainsMany<W, R>
+            and CT::Contiguous<C, W, R>
+            and not CT::TypeErased<C> and not CT::TypeErased<W> and not CT::TypeErased<R>
+            and not CT::Multidimensional<W> and not CT::Multidimensional<R>
+            and Same<TypeOf<C>, TypeOf<W>, TypeOf<R>>)))
+      C Replace(this C const& self, W const& what, R const& with) {
+         const auto replace = [&self](auto const& pattern, auto const& replacement) -> C {
+            const auto count = self.GetCount();
+            const auto patternCount = pattern.GetCount();
+            if (not patternCount or patternCount > count)
+               return self;
+
+            C result;
+            result.Reserve(count);
+            size_t start = 0;
+            for (size_t i = 0; i <= count - patternCount;) {
+               size_t matched = 0;
+               while (matched < patternCount
+                  and self.GetRaw()[i + matched] == pattern.GetRaw()[matched])
+                  ++matched;
+               if (matched != patternCount) {
+                  ++i;
+                  continue;
+               }
+
+               if (i > start) {
+                  const auto segment = self.Select(start, i - start);
+                  result.Concat(segment);
+               }
+               result.Concat(replacement);
+               i += patternCount;
+               start = i;
+            }
+
+            if (start < count) {
+               const auto segment = self.Select(start, count - start);
+               result.Concat(segment);
+            }
+            return result;
+         };
+
+         if constexpr (CT::NullTerminated<C> and CT::Text<C, W, R>) {
+            const C pattern {Disown(what)};
+            const C replacement {Disown(with)};
+            return replace(pattern, replacement);
+         }
+         else return replace(what, with);
+      }
+
       /// MARK: Resize                                                        
       /// Reallocate and resize the container, either trimming excess elements
       /// or filling new ones with default-constructed values.                
@@ -156,8 +214,8 @@ namespace Langulus::Annies::Component
       /// MARK: InsertAt                                                      
       /// Insert one or more elements at the specified position. Supports     
       /// intents and arrays.                                                 
-      /// Native bounded arrays are unfolded; reflected array-like values
-      /// are inserted whole.
+      /// Native bounded arrays are unfolded; reflected array-like values     
+      /// are inserted whole.                                                 
       /// Insertion, unlike concatenation, may attempt to convert arguments   
       /// (if AS is specified), or deepen the container, in order to be able  
       /// to insert.                                                          
@@ -360,8 +418,8 @@ namespace Langulus::Annies::Component
       /// Insert one or more elements at the performance-optimal position.    
       /// This usually means at the back of a contiguous container. Supports  
       /// intents and arrays.                                                 
-      /// Native bounded arrays are unfolded; reflected array-like values
-      /// are inserted whole.
+      /// Native bounded arrays are unfolded; reflected array-like values     
+      /// are inserted whole.                                                 
       /// Insertion, unlike concatenation, may attempt to convert arguments   
       /// (if AS is specified), or deepen the container, in order to be able  
       /// to insert.                                                          
@@ -1083,7 +1141,7 @@ namespace Langulus::Annies::Component
       }*/
 
       /// Inner composition function                                          
-      ///   @tparam FORCE - insert even if types mismatch, by making this     
+      ///   @tparam FORCE insert even if types mismatch, by making this       
       ///      container deeper.                                              
       ///   @param stateCompliant whether states are compatible               
       ///   @param index the place to insert at                               

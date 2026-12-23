@@ -10,6 +10,31 @@
 #include <Langulus/TSet.hpp>
 #include <array>
 
+TEST_CASE("Replacing typed sequences preserves the source") {
+   const TMany<int> values {1, 2, 1, 2, 3};
+   const TMany<int> pattern {1, 2};
+   const TMany<int> replacement {4, 5, 6};
+   const TMany<int> expected {4, 5, 6, 4, 5, 6, 3};
+   const TMany<int> original {1, 2, 1, 2, 3};
+   REQUIRE(values.Replace(pattern, replacement) == expected);
+   REQUIRE(values == original);
+   const TMany<int> empty;
+   const TMany<int> remainder {3};
+   REQUIRE(values.Replace(pattern, empty) == remainder);
+   REQUIRE(values.Replace(empty, replacement) == original);
+   REQUIRE(values.Replace(values, values) == original);
+
+   const TMany<Text> words {Text {"one"}, Text {"two"}, Text {"three"}};
+   const TMany<Text> one {Text {"one"}};
+   const TMany<Text> other {Text {"other"}};
+   const auto changed = words.Replace(one, other);
+   REQUIRE(changed.GetCount() == 3);
+   REQUIRE(changed[0] == "other");
+   REQUIRE(changed[1] == "two");
+   REQUIRE(words[0] == "one");
+   REQUIRE(words[1] == "two");
+}
+
 
 TEST_CASE("Deepening heterogeneous insertions preserves only meaningful existing content") {
    const auto checkValues = [](Many const& values, size_t offset) {

@@ -7,6 +7,35 @@
 ///                                                                           
 #include "TestTextCommon.hpp"
 #include "../handle/TestHandleCommon.hpp"
+#include <Langulus/Path.hpp>
+
+TEST_CASE_TEMPLATE("Replacing sequences in absorbed text", T, Text, Path) {
+   const T input {Absorb, Text {"abcdef"}};
+   REQUIRE(input.Replace("bc", "X") == "aXdef");
+   REQUIRE(input.Replace("ab", "X") == "Xcdef");
+   REQUIRE(input.Replace("ef", "X") == "abcdX");
+   REQUIRE(input.Replace("de", "") == "abcf");
+   REQUIRE(input.Replace('b', 'B') == "aBcdef");
+   REQUIRE(input.Replace(input, input) == input);
+   REQUIRE(input.Replace("abcdef", "") == "");
+   REQUIRE(input == "abcdef");
+
+   const T repeated {Absorb, Text {"aaaaa"}};
+   REQUIRE(repeated.Replace("aa", "!") == "!!a");
+   REQUIRE(repeated.Replace('a', "xyz") == "xyzxyzxyzxyzxyz");
+
+   T probe;
+   probe.Reserve(1);
+   std::string source(probe.GetReserved(), 'x');
+   source[0] = '\n';
+   const T expanded {Absorb, Text {Copy(source)}};
+   const auto result = expanded.Replace('\n', "\\n");
+   REQUIRE(result.GetCount() == source.size() + 1);
+   REQUIRE(result.GetReserved() >= result.GetCount());
+   REQUIRE(std::string(result) == "\\n" + source.substr(1));
+   REQUIRE(result.GetRaw()[result.GetCount()] == '\0');
+   REQUIRE(std::string(expanded) == source);
+}
 
 
 TEST_CASE_TEMPLATE("Test absorb-constructed Text", TestType

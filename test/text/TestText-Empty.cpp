@@ -7,6 +7,20 @@
 ///                                                                           
 #include "TestTextCommon.hpp"
 #include "../handle/TestHandleCommon.hpp"
+#include <Langulus/Path.hpp>
+
+TEST_CASE_TEMPLATE("Replacing empty and unmatched text", T, Text, Path) {
+   T empty;
+   REQUIRE(empty.Replace("a", "b").IsEmpty());
+   empty.Reserve(16);
+   REQUIRE(empty.Replace("a", "b").IsEmpty());
+
+   const T text {"abc"};
+   REQUIRE(text.Replace("", "x") == text);
+   REQUIRE(text.Replace("abcd", "x") == text);
+   REQUIRE(text.Replace("xy", "x") == text);
+   REQUIRE(text == "abc");
+}
 
 
 TEST_CASE("Empty reserved Text transfers its allocation") {
