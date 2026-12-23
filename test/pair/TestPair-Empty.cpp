@@ -40,6 +40,25 @@ namespace PairTest
    using MixedAlignmentPair = TPair<MixedAlignmentKey, MixedAlignmentValue>;
 }
 
+TEST_CASE("Cleared pair with retained allocation has no secondary pointer") {
+   TPair<int, int> pair {Piecewise, 1, 2};
+   const auto* allocation = pair.GetAllocation();
+   REQUIRE(allocation);
+
+   pair.Clear();
+   REQUIRE(pair.IsEmpty());
+   REQUIRE(pair.GetAllocation() == allocation);
+   REQUIRE(pair.GetReserved() == 1);
+   REQUIRE(pair.GetRaw<0>() == nullptr);
+   REQUIRE(pair.GetRaw<1>() == nullptr);
+
+   const int key = 3;
+   const int value = 4;
+   pair = TPair<int const&, int const&> {key, value};
+   REQUIRE(pair.GetKey() == key);
+   REQUIRE(pair.GetVal() == value);
+}
+
 TEST_CASE_TEMPLATE("Pair keeps mixed-alignment members inside its shared heap",
    T, Pair, PairTest::MixedAlignmentPair
 ) {

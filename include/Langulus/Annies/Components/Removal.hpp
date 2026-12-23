@@ -116,7 +116,7 @@ namespace Langulus::Annies::Component
 
       /// Destroy all elements, deallocate memory and reset state and type.   
       ///   @attention notice that heap pointer is not zeroed here, as it     
-      ///      is not a requirement. It is UB if you GetRaw while count is 0! 
+      ///      is not a requirement. Accessing it while count is 0 may be UB. 
       void Reset(this auto& self);
 
    protected:

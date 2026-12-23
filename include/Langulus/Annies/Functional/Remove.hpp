@@ -408,8 +408,8 @@ namespace Langulus::Annies::Component
 
       if constexpr (not CT::HasVariableCount<C>) {
          // Notice that heap pointer is zeroed only here, as it         
-         // is not a requirement, generally speaking. It is UB if you   
-         // GetRaw while count is 0! Containers like TRef/TOwn that     
+         // is not a requirement, generally speaking. Accessing it while
+         // count is 0 may be UB. Containers like TRef/TOwn that       
          // hold a sparse element are an exception, as the pointer      
          // itself determines if they're empty or not.                  
          Id::ForEach([&self]<Cid D> {

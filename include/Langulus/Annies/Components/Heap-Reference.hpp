@@ -91,6 +91,7 @@ namespace Langulus::Annies::Component
       }
       
       /// Get a direct access to the heap memory                              
+      ///   @return null for every dimension if the first heap is null        
       ///   @attention using raw pointer while self.IsEmpty() may lead to     
       ///      undefined behavior                                             
       template<Cid SID = Id::First, CT::Container C>
@@ -104,6 +105,8 @@ namespace Langulus::Annies::Component
             //           + prev_footer                                  
             //           + alignment for next_type                      
             const auto heap     = ThisCom::template GetRawAs<uint8_t, SID - 1>();
+            if (not heap)
+               return static_cast<Tcvq>(nullptr);
             const auto reserved = self.GetReserved();
             const auto size     = self.template GetStride<SID - 1>();
             const auto indirect = self.template GetIndirections<SID - 1>();
