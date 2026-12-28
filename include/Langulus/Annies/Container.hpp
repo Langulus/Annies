@@ -808,9 +808,8 @@ namespace Langulus::Annies::Component
       ///      are cached only when containers aren't disowned, thus fallback 
       ///      to emergent behavior may occur, like hashes being recomputed   
       ///      on every demand.                                               
-      ///   @attention if ownership is provided, this call assumes that type  
-      ///      information and reserved count have been initialized for the   
-      ///      relevant dimension 'SID'                                       
+      ///   @attention footer access assumes initialized type and reserve
+      ///      information. Local footers also require a non-null data pointer.
       template<CT::Component PICK, Cid SID, CT::Container SELF>
       constexpr auto* AccessHeap(this SELF&& self) assumptious {
          static_assert(requires { typename PICK::HeapRequest; },
@@ -840,6 +839,7 @@ namespace Langulus::Annies::Component
                size_t const stride = self.template GetStride<SID>();
                size_t const offset = GetHeapFooterOffset<PICK, SID>(reserved, indirects);
                const auto heap = self.template GetRawAs<uint8_t, SID>();
+               LglsAssumeDev(heap, "Cannot access a heap footer without allocated data");
                using RC = LglsMutIf(SELF, TypeOf<R>*);
                return reinterpret_cast<RC>(heap + reserved * stride + offset);
             }

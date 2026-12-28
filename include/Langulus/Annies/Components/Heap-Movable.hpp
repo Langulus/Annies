@@ -204,7 +204,9 @@ namespace Langulus::Annies::Component
          #endif
          LglsAssert(al, "Out of memory");
          
-         ThisCom::SetHeapInner(request.GetDataStart(al->GetBlockStart()));
+         const auto data = request.GetDataStart(al->GetBlockStart());
+         LglsAssert(data, "Invalid data pointer for new heap allocation");
+         ThisCom::SetHeapInner(data);
          self.template SetAllocationInner<SID>(al);
          if_available(self.SetReservedInner(request.mReserved));
          Id::ForEach([&self]<Cid D>{
