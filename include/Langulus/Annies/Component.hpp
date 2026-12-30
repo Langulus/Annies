@@ -536,6 +536,10 @@ namespace Langulus::Annies
       #define LglsComOwnershipDeepHeap(modifier) \
          template<unsigned, bool, Cid, Cid...> modifier struct OwnershipDeepHeap
 
+      template<class, Cid = 0> struct OwnershipDeepStack;
+      #define LglsComOwnershipDeepStack(modifier) \
+         template<class, Cid> modifier struct OwnershipDeepStack
+
       /// Hashing                                                             
       template<class H = Hash, Cid = 0, Cid...> struct HashEmergent;
       #define LglsComHashEmergent(modifier) \

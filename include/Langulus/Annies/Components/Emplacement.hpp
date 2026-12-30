@@ -499,7 +499,7 @@ namespace Langulus::Annies::Component
             
          constexpr size_t indirects = IndirectsOf<T>;
          if constexpr (indirects > 0) {
-            // Clone the origin first                                   
+            *dst = nullptr;
             using originT = Decay<T>;
             #if LANGULUS_FEATURE(MANAGED_MEMORY)
                const auto cloned_origin = Allocator::Allocate(
@@ -517,15 +517,15 @@ namespace Langulus::Annies::Component
             if constexpr (has_entries)
                ent = self.template GetEntriesInner<SID>();
 
+            Allocation* cloned_ptrs = nullptr;
             if constexpr (indirects > 1) {
-               // Multiple indirections                                 
                #if LANGULUS_FEATURE(MANAGED_MEMORY)
-                  const auto cloned_ptrs = Allocator::Allocate(
+                  cloned_ptrs = Allocator::Allocate(
                      MetaDataOf<DecvqAll<T>>(),
                      pot_t(Roof2(sizeof(T) * (indirects - 1)))
                   );
                #else
-                  const auto cloned_ptrs = Allocator::Allocate(
+                  cloned_ptrs = Allocator::Allocate(
                      pot_t(alignof(T)),
                      pot_t(Roof2(sizeof(T) * (indirects - 1)))
                   );
@@ -535,8 +535,20 @@ namespace Langulus::Annies::Component
                   Allocator::Deallocate(cloned_origin);
                   LglsError("Out of memory");
                }
-               cloned_ptrs->AddRef(indirects - 2);
+            }
 
+            try {
+               new (cloned_origin->GetBlockStart()) originT {LglsFwd(args)...};
+            }
+            catch (...) {
+               if (cloned_ptrs)
+                  Allocator::Deallocate(cloned_ptrs);
+               Allocator::Deallocate(cloned_origin);
+               throw;
+            }
+
+            if constexpr (indirects > 1) {
+               cloned_ptrs->AddRef(indirects - 2);
                // Given dst being Text***, we have:                     
                //    *dst = cloned_ptrs                                 
                //   **dst = cloned_origin                               
@@ -561,13 +573,11 @@ namespace Langulus::Annies::Component
             
             // The last indirection points to the cloned origin         
             *dst = cloned_origin->GetBlockStart();
-            dst = static_cast<void**>(*dst);
             if constexpr (has_entries)
                DecvqAllCast(*ent) = cloned_origin;
          }
-
-         // Finally, instantiate Decay<E> at the innermost pointer      
-         new (dst) Decay<T> {LglsFwd(args)...};
+         else
+            new (dst) Decay<T> {LglsFwd(args)...};
       }
 
    #if LANGULUS_FEATURE(MANAGED_MEMORY)

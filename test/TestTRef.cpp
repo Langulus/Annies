@@ -10,6 +10,58 @@
 
 #include <Langulus/Annies/Functional/Compare.hpp>
 
+TEST_CASE("Shared pointer owns objects created with New") {
+   struct Item {
+      unsigned& destroyed;
+      Item(unsigned& counter, bool fail) : destroyed {counter} {
+         if (fail)
+            throw Exception {"Failed to construct test item"};
+      }
+      ~Item() { ++destroyed; }
+   };
+
+   unsigned destroyed = 0;
+   Ref<Item> original;
+   original.New(destroyed, false);
+   auto copy = original;
+   auto moved = ::std::move(original);
+   REQUIRE(original.IsEmpty());
+   REQUIRE(*copy == *moved);
+   moved.Reset();
+   REQUIRE(destroyed == 0);
+   REQUIRE_THROWS(copy.New(destroyed, true));
+   REQUIRE(copy.IsEmpty());
+   REQUIRE(destroyed == 1);
+
+   Item external {destroyed, false};
+   moved.New(destroyed, false);
+   moved = &external;
+   REQUIRE(destroyed == 2);
+   moved.Reset();
+   REQUIRE(destroyed == 2);
+}
+
+TEST_CASE("Composing pointer handles preserves ownership in mixed output") {
+   Many output {42};
+   Ref<int> first, second;
+   first.New(7);
+   second.New(9);
+   output.Compose(Refer(first.GetHandle()));
+   output.Compose(Refer(second.GetHandle()));
+
+   REQUIRE(output.IsExact<Many>());
+   REQUIRE(output.GetCount() == 3);
+   first.Reset();
+   second.Reset();
+   for (size_t i = 1; i < output.GetCount(); ++i) {
+      const auto& item = (output.GetHandle() + i).As<Many>();
+      REQUIRE(item.IsExact<int*>());
+      REQUIRE(item.GetEntries());
+      REQUIRE(item.GetEntries()[0]);
+      CHECK(*item.As<int*>() == (i == 1 ? 7 : 9));
+   }
+}
+
 
 TEST_CASE_TEMPLATE("Shared pointer", TestType
    , Types<Ref<RT>,        ScopedElement<RT>>
@@ -150,8 +202,6 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
             REQUIRE(pointer->GetReferences() == 3);
       }
 
-      //TODO test New
-      
       WHEN("Given an xvalue raw pointer") {
          auto movable = raw5.element;
          pointer = ::std::move(movable);
@@ -213,7 +263,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
       
       WHEN("GetHandle is called on mutable container") {
          auto h = pointer.GetHandle();
-         static_assert(::std::same_as<decltype(h), THandleEmergent<E&>>);
+         static_assert(::std::same_as<decltype(h), typename T::HandleMutType>);
 
          Handle_CheckState_OwnedFull<E>(h);
       }
@@ -221,7 +271,7 @@ TEST_CASE_TEMPLATE("Shared pointer", TestType
       WHEN("GetHandle is called on constant container") {
          T const pack_constant;
          auto h = pack_constant.GetHandle();
-         static_assert(::std::same_as<decltype(h), THandleEmergent<ConstAll<E&>>>);
+         static_assert(::std::same_as<decltype(h), typename T::HandleType>);
 
          Handle_CheckState_OwnedFull<E const>(h);
       }

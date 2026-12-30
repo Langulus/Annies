@@ -1134,7 +1134,13 @@ namespace Langulus::Annies::Component
       using T = Deint<I>;
 
       if constexpr (CT::TypeErased<C>) {
-         if ((not self.IsTyped() and not self.IsValid()) or self.template IsSame<T>()) {
+         const auto matchesType = [&] {
+            if constexpr (CT::Handle<T>)
+               return self.IsSame(DeintCast(value).GetType());
+            else
+               return self.template IsSame<T>();
+         };
+         if ((not self.IsTyped() and not self.IsValid()) or matchesType()) {
             // Mutate-insert inside untyped container                
             return ThisCom::template InsertAt<false>(index, LglsFwd(value));
          }

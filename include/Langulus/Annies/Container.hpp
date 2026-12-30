@@ -397,6 +397,7 @@ namespace Langulus::Annies::Component
       LglsComOwnershipDeepHeap(friend);
       LglsComOwnershipDeepReference(friend);
       LglsComOwnershipDeepEmergent(friend);
+      LglsComOwnershipDeepStack(friend);
       LglsComHashStack(friend);
       LglsComHashHeap(friend);
       LglsComHashEmergent(friend);

@@ -9,8 +9,7 @@
 #include "Annies/Components/State-Stack.hpp"
 #include "Annies/Components/Typed-Static.hpp"
 #include "Annies/Components/Stack.hpp"
-//#include "Annies/Components/Ownership-Stack.hpp"
-#include "Annies/Components/OwnershipDeep-Emergent.hpp"
+#include "Annies/Components/OwnershipDeep-Stack.hpp"
 #include "Annies/Components/Count-Static.hpp"
 #include "Annies/Components/Reserve-Emergent.hpp"
 #include "Annies/Components/Deepening.hpp"
@@ -29,7 +28,8 @@ namespace Langulus::Annies::Inner
       Com::Stack<T>,
       Com::CountStatic<1u>,               // Statically sized           
       Com::ReserveEmergent<>,             // Reserve derived from alloc 
-      Com::OwnershipDeepEmergent<>,       // Individual references      //TODO temporary
+      Tif<LANGULUS_FEATURE(MANAGED_MEMORY) or not ::std::is_pointer_v<T>,
+         Com::OwnershipDeepEmergent<>, Com::OwnershipDeepStack<T>>,
       Com::Deepening<Many>,               // Makes container deep       
       Com::Emplacement<>,                 // Can be emplaced            
       Com::Assignment<>,                  // Can be reassigned          
@@ -56,8 +56,11 @@ namespace Langulus::Annies
       using PickMut        = T;
       
       //#if not LANGULUS(FORCE_TYPE_ERASURE)
-         using HandleType    = THandleEmergent<ConstAll<T> const&>;
-         using HandleMutType = THandleEmergent<T&>;
+         static constexpr bool ExplicitEntries =
+            requires(Base const& base) { base.GetEntries(); };
+         using HandleType = Tif<ExplicitEntries,
+            THandle<ConstAll<T> const&>, THandleEmergent<ConstAll<T> const&>>;
+         using HandleMutType = Tif<ExplicitEntries, THandle<T&>, THandleEmergent<T&>>;
       /*#else
          using HandleType    = HandleEmergent;
          using HandleMutType = HandleMut;
@@ -81,7 +84,7 @@ namespace Langulus::Annies
 
       /// Initialize with a pointer. Respects intents.                        
       template<Disambiguate A>
-      constexpr TRef(A&& pointer) noexcept {
+      constexpr TRef(A&& pointer) noexcept : TRef {} {
          if constexpr (CT::ContainsOne<A>)
             this->Absorb(FWDIntent(pointer));
          else {
@@ -92,8 +95,6 @@ namespace Langulus::Annies
 
             if (DeintCast(pointer))
                this->EmplaceConstruct(LglsFwd(pointer));
-            else
-               this->ConstructDefault();
          }
       }
       
@@ -120,8 +121,10 @@ namespace Langulus::Annies
             static_assert(IndirectsOf<A> == IndirectsOf<T>,
                "Number of indirections must match");
             
-            if (DeintCast(pointer))
-               this->Assign(LglsFwd(pointer));
+            if (DeintCast(pointer)) {
+               if (*this->GetRaw() != DeintCast(pointer))
+                  this->Emplace(LglsFwd(pointer));
+            }
             else 
                this->Clear();
             return *this;

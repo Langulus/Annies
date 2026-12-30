@@ -38,6 +38,9 @@ namespace Langulus
          : mClassType    {MetaDataOf<T>()}
          , mClassPointer {const_cast<void*>(static_cast<void const*>(p))} {
          (void) MetaDataOf<T const>(); // Make sure const is reflected  
+         #if not LANGULUS_FEATURE(MANAGED_MEMORY)
+            (void) MetaDataOf<T*>();
+         #endif
       }
 
       /// Perform downcast                                                    
