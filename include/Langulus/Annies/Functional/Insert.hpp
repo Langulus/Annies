@@ -307,7 +307,7 @@ namespace Langulus::Annies::Component
       auto& other = DeintCast(value);
       const bool stateCompliant = ThisCom::CheckState(other);
 
-      if constexpr (CT::DeepDense<T>) {
+      if constexpr (CT::DeepDense<T> and not CT::Handle<T>) {
          // We're inserting a deep item, so we can do various smart  
          // things before inserting, like absorbing and concatenating
          if (not other.IsValid())
@@ -534,7 +534,7 @@ namespace Langulus::Annies::Component
       decltype(auto) other = DeintCast(value);
       bool stateCompliant = true;
 
-      if constexpr (CT::DeepDense<T>) {
+      if constexpr (CT::DeepDense<T> and not CT::Handle<T>) {
          // We're inserting a deep item, so we can do various smart  
          // things before inserting, like absorbing and concatenating
          if (not other.IsValid())
@@ -1140,6 +1140,12 @@ namespace Langulus::Annies::Component
             else
                return self.template IsSame<T>();
          };
+         const auto wrap = [&] {
+            if constexpr (CT::Handle<T>)
+               return Deep<C> {Piecewise, LglsFwd(value)};
+            else
+               return Deep<C> {LglsFwd(value)};
+         };
          if ((not self.IsTyped() and not self.IsValid()) or matchesType()) {
             // Mutate-insert inside untyped container                
             return ThisCom::template InsertAt<false>(index, LglsFwd(value));
@@ -1158,9 +1164,7 @@ namespace Langulus::Annies::Component
                self.Deepen();
             }
 
-            return ThisCom::template InsertAt<false>(
-               index, Deep<C> {LglsFwd(value)} //TODO are we allowed to absorb here? should we use Piecewise?
-            );
+            return ThisCom::template InsertAt<false>(index, wrap());
          }
 
          if constexpr (FORCE) {
@@ -1170,9 +1174,7 @@ namespace Langulus::Annies::Component
             const auto state_backup = self.GetStateInner().mState;
             self.Deepen();
             self.GetStateInner().mState |= state_backup;
-            return ThisCom::template InsertAt<false>(
-               index, Deep<C> {LglsFwd(value)} //TODO are we allowed to absorb here? should we use Piecewise?
-            );
+            return ThisCom::template InsertAt<false>(index, wrap());
          }
          else return 0;
       }
