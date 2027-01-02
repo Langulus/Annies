@@ -9,6 +9,50 @@
 #include <Langulus/TOwn.hpp>
 
 
+TEST_CASE("Owned opaque pointer can be filled and transferred without deep const") {
+   struct Native;
+   using Handle = Native*;
+   using Slot = Own<Handle>;
+   static_assert(::std::same_as<decltype(std::declval<Slot const&>().GetValue()), Handle const&>);
+
+   int token {};
+   const auto handle = reinterpret_cast<Handle>(&token);
+   Slot source;
+   REQUIRE_FALSE(static_cast<bool>(source));
+   const auto write = [handle](Handle* out) { *out = handle; };
+   write(source.GetRaw());
+
+   Slot const copy {source};
+   Handle read = copy;
+   CHECK(read == handle);
+
+   Slot moved {std::move(source)};
+   CHECK_FALSE(static_cast<bool>(source));
+   CHECK(moved.GetValue() == handle);
+   source = std::move(moved);
+   CHECK_FALSE(static_cast<bool>(moved));
+   CHECK(source.GetValue() == handle);
+   auto& same = source;
+   source = std::move(same);
+   CHECK(source.GetValue() == handle);
+   source.Reset();
+   CHECK_FALSE(static_cast<bool>(source));
+}
+
+TEST_CASE("Owned integer handles reset on move") {
+   Own<uint64_t> handle;
+   REQUIRE(handle.GetValue() == 0);
+   handle = uint64_t {42};
+   auto moved = std::move(handle);
+   CHECK(handle.GetValue() == 0);
+   CHECK(moved.GetValue() == 42);
+
+   handle = std::move(moved);
+   CHECK(handle.GetValue() == 42);
+   CHECK(moved.GetValue() == 0);
+}
+
+
 TEST_CASE_TEMPLATE("Owned value", T
    , Own<RT>
    //, TOwn<const RT> //TODO why are these commented out?

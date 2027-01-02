@@ -46,7 +46,7 @@ or a sorted iteration guarantee.
 
 | Container | Header | Use it for |
 | --- | --- | --- |
-| `TOwn<T, Tags...>`, `Own<T, Tags...>` | [`<Langulus/TOwn.hpp>`](./TOwn.hpp) | One inline value or pointer, with optional compile-time tags. |
+| `TOwn<T, Tags...>`, `Own<T, Tags...>` | [`<Langulus/TOwn.hpp>`](./TOwn.hpp) | One inline value or pointer, initialized to `T{}` by default. Moving resets the source to `T{}`; `Reset()` does the same without releasing native resources. `GetValue()` accesses the slot without adding const to a pointee. Use a raw value when trivial copyability is required. |
 | `TRef<P, Tags...>`, `Ref<T>` | [`<Langulus/TRef.hpp>`](./TRef.hpp) | A typed shared reference using Langulus managed memory. `Ref<T>` is shorthand for `TRef<T*>`. |
 | `TPin<T, Tags...>`, `Pin<T, Tags...>` | [`<Langulus/TPin.hpp>`](./TPin.hpp) | An inline value or shared reference with a pin flag that can suppress reassignment. |
 
