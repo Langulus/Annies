@@ -6,6 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "TestManyCommon.hpp"
+#include <Langulus/CAPI/RTTI.h>
 #include <Langulus/Neat.hpp>
 #include <Langulus/TSet.hpp>
 #include <array>
@@ -34,6 +35,37 @@ TEST_CASE("Replacing typed sequences preserves the source") {
    REQUIRE(words[0] == "one");
    REQUIRE(words[1] == "two");
 }
+
+#if LANGULUS_FEATURE(MANAGED_REFLECTION)
+TEST_CASE("Searching an erased range honors reflected POD equality") {
+   struct Value { int key; int ignored; };
+   LangulusRTTITypeDescriptor descriptor {};
+   descriptor.name = "ManyRangeKey";
+   descriptor.size = sizeof(Value);
+   descriptor.alignment = alignof(Value);
+   descriptor.equal = [](const void* lhs, const void* rhs) {
+      return static_cast<Value const*>(lhs)->key == static_cast<Value const*>(rhs)->key;
+   };
+   descriptor.hash = [](void* value) -> LangulusHash {
+      return static_cast<Value const*>(value)->key;
+   };
+   const auto* type = LangulusTypeRegisterDescriptor(&descriptor);
+   REQUIRE(type);
+   const DMeta meta {reinterpret_cast<RTTI::DefinitionData const*>(type)};
+   Value values[] {{1, 1}, {9, 2}, {1, 3}, {2, 4}, {1, 5}};
+   Value pattern[] {{1, 6}, {2, 7}};
+   const Many source {Absorb, RTTI::Block {values, meta, 5}};
+   const Many match {Absorb, RTTI::Block {pattern, meta, 2}};
+
+   const auto forward = source.FindRange(match);
+   const auto backward = source.FindRange<true>(match);
+   REQUIRE(forward);
+   REQUIRE(backward);
+   CHECK(forward.GetRaw() == &values[2]);
+   CHECK(backward.GetRaw() == &values[2]);
+   CHECK_FALSE(source.FindRange(match, 3));
+}
+#endif
 
 
 TEST_CASE("Deepening heterogeneous insertions preserves only meaningful existing content") {

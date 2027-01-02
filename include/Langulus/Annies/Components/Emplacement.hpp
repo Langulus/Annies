@@ -747,20 +747,26 @@ namespace Langulus::Annies::Component
                LglsAssumeDev(self.template IsSame<SID>(T), "Type mismatch");
                void* const src = rhs.template GetRawVoid<SID>();
 
-               if constexpr (CT::Moved<I>)
-                  T.GetMoveConstructor()(src, dst);
-               else if constexpr (CT::Abandoned<I>)
-                  T.GetAbandonConstructor()(src, dst);
-               else if constexpr (CT::Referred<I>)
-                  T.GetReferConstructor()(src, dst);
-               else if constexpr (CT::Disowned<I>)
-                  T.GetDisownConstructor()(src, dst);
-               else if constexpr (CT::Copied<I>)
-                  T.GetCopyConstructor()(src, dst);
-               else if constexpr (CT::Cloned<I>)
-                  T.GetCloneConstructor()(src, dst);
+               auto construct = [&] {
+                  if constexpr (CT::Moved<I>)
+                     return T.GetMoveConstructor();
+                  else if constexpr (CT::Abandoned<I>)
+                     return T.GetAbandonConstructor();
+                  else if constexpr (CT::Referred<I>)
+                     return T.GetReferConstructor();
+                  else if constexpr (CT::Disowned<I>)
+                     return T.GetDisownConstructor();
+                  else if constexpr (CT::Copied<I>)
+                     return T.GetCopyConstructor();
+                  else
+                     static_assert(false, "Unrecognized intent");
+               }();
+               if (construct)
+                  construct(src, dst);
+               else if (T.IsDense() and T.IsPOD())
+                  memcpy(dst, src, T.GetSize());
                else
-                  static_assert(false, "Unrecognized intent");
+                  LglsError("Missing reflected constructor for ", T);
             }
             else {
                //                                                       

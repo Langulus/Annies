@@ -20,6 +20,7 @@ add_langulus_component(LangulusAnnies
             source/Tag.cpp
             source/Recipe.cpp
             source/Neat.cpp
+            source/CAPI/Annies.cpp
    INCLUDE_DIRECTORIES include
    COMPONENTS LangulusFractalloc
 )

@@ -85,7 +85,7 @@ namespace Langulus::Annies::Component
             }
 
             if constexpr (CT::Contiguous<LHS, RHS>) {
-               if (LT.IsPOD()) {
+               if (LT.IsPOD() and not LT.HasGetHashMethod()) {
                   // Batch-compare memory if POD or sparse           
                   const bool same = (0 == ::std::memcmp(raw1, raw2, lhs.GetBytesize()));
                   if (not same) {
@@ -180,7 +180,7 @@ namespace Langulus::Annies::Component
                      }
                   }
 
-                  if constexpr (CT::POD<LT> and CT::Contiguous<LHS, RHS>) {
+                  if constexpr (CT::POD<LT> and not CT::HasGetHashMethod<LT> and CT::Contiguous<LHS, RHS>) {
                      // Batch compare POD data, including pointers   
                      const bool same = (0 == ::std::memcmp(raw1, raw2, lhs.GetBytesize()));
                      if (not same) {
@@ -666,9 +666,9 @@ namespace Langulus::Annies::Component
    requires (CT::NoIntent<T> and CT::IndexedLinearly<C, T>)
    auto LGLSCOM::FindRange(this C const& self, T const& range, size_t cookie) assumptious 
    -> DecideHandle<C> {
-      size_t const pool_size = self.GetCount() - cookie;
+      size_t const count = self.GetCount();
       size_t const range_size = range.GetCount();
-      if (not range_size or range_size > pool_size)
+      if (not range_size or cookie > count or range_size > count - cookie)
          return {};
 
       using T1 = TypeOf<C, SID>;
@@ -678,6 +678,7 @@ namespace Langulus::Annies::Component
          return {};
       else {
          [[maybe_unused]] RTTI::DefinitionData::FCompareEqual comparer;
+         [[maybe_unused]] bool compareBytes = false;
          [[maybe_unused]] size_t const bytesize = range.template GetBytesize<SID>();
 
          if constexpr (CT::TypeErased<C> or CT::TypeErased<T>) {
@@ -686,20 +687,26 @@ namespace Langulus::Annies::Component
             comparer = type.GetComparerEqual();
             if (not comparer or not type.IsSame(range.template GetType<SID>()))
                return {};
+            compareBytes = type.IsPOD() and not type.HasGetHashMethod();
          }
          
          const auto head = range.GetHandle();
-         //const auto last = self.GetHandle() + pool_size;
+         const auto last = count - range_size;
+         if constexpr (REVERSE)
+            cookie += range_size - 1;
 
-         while(cookie <= pool_size - range_size /*h and h.GetRaw() < last.GetRaw()*/) {
+         while (cookie < count) {
             const auto h = self.template FindInner<REVERSE, SID>(head, cookie);
             if (not h)
                return {};
 
-            cookie = h - self.GetHandle();
+            const size_t index = h - self.GetHandle();
+            if (index > last)
+               return {};
 
             if constexpr (not CT::TypeErased<C> and not CT::TypeErased<T>) {
-               if constexpr (CT::BinaryCompatible<T1, T2> and CT::POD<T1, T2>) {
+               if constexpr (CT::BinaryCompatible<T1, T2> and CT::POD<T1, T2>
+               and not CT::HasGetHashMethod<T1> and not CT::HasGetHashMethod<T2>) {
                   // We can use batch-compare                        
                   if (0 == memcmp(h.GetRaw(), range.GetRaw(), bytesize))
                      return h;               // Found                
@@ -720,7 +727,7 @@ namespace Langulus::Annies::Component
                }
             }
             else {
-               if (self.template IsPOD<SID>()) {
+               if (compareBytes) {
                   // We can use batch-compare                        
                   if (0 == memcmp(h.GetRaw(), range.GetRaw(), bytesize))
                      return h;               // Found                
@@ -731,7 +738,7 @@ namespace Langulus::Annies::Component
                   auto lhs = h;
                   auto rhs = head;
                   const auto rhsEnd = head + range_size;
-                  while (rhs.GetRaw() != rhsEnd.GetRaw() and comparer(rhs.GetRaw(), rhsEnd.GetRaw())) {
+                  while (rhs.GetRaw() != rhsEnd.GetRaw() and comparer(lhs.GetRaw(), rhs.GetRaw())) {
                      ++lhs;
                      ++rhs;
                   }
@@ -741,8 +748,7 @@ namespace Langulus::Annies::Component
                }
             }
 
-            //h = self.template FindInner<REVERSE, SID>(head, cookie + 1);
-            ++cookie;
+            cookie = REVERSE ? count - index : index + 1;
          }
 
          // If reached, then range wasn't found                      

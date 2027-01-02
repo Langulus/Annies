@@ -113,7 +113,7 @@ namespace Langulus::Annies::Component
                      /// @attention this branch may not be reached by   
                      /// copy intent alone - stack->heap transfers end  
                      /// up here as well!                               
-                     LglsAssertAndBreak(type.GetReferConstructor(),
+                     LglsAssertAndBreak(type.GetReferConstructor() or (type.IsDense() and type.IsPOD()),
                         "Can't refer-construct elements"
                         " - no refer-constructor was reflected for type ",
                         type
